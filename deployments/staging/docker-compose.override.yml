@@ -1,0 +1,24 @@
+services:
+  hcmosi-backend:
+    image: ${DOCKER_USERNAME}/hcmosi-backend:${IMAGE_TAG}
+    container_name: hcmosi-backend-staging
+    env_file:
+      - .env.staging
+    volumes:
+      - ./deployments/staging/.env.staging:/app/.env
+      - ./serviceAccountKey.json:/app/serviceAccountKey.json
+    ports:
+      - "${APP_PORT}:9090"
+    networks:
+      - hcmosi-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://192.168.100.102:9090/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  hcmosi-net:
+    driver: bridge

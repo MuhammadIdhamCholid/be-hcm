@@ -1,0 +1,2014 @@
+basePath: /api
+definitions:
+  dto.AttendanceDTO:
+    properties:
+      companyId:
+        type: string
+      createdAt:
+        type: string
+      date:
+        type: string
+      deviceInfo:
+        type: string
+      distanceFromOffice:
+        type: number
+      employeeId:
+        type: string
+      id:
+        type: string
+      latitude:
+        type: number
+      longitude:
+        type: number
+      notes:
+        type: string
+      shiftId:
+        type: string
+      shiftName:
+        type: string
+      status:
+        description: present, izin, sakit, dll
+        type: string
+      type:
+        description: checkin / checkout
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  dto.AttendanceError:
+    properties:
+      detail:
+        type: string
+      error:
+        type: string
+    type: object
+  dto.CheckInRequest:
+    properties:
+      companyId:
+        type: string
+      deviceInfo:
+        type: string
+      employeeId:
+        type: string
+      latitude:
+        type: number
+      longitude:
+        type: number
+      notes:
+        type: string
+      shiftId:
+        type: string
+      timestamp:
+        type: string
+      userId:
+        type: string
+    required:
+    - companyId
+    type: object
+  dto.CheckOutRequest:
+    properties:
+      companyId:
+        type: string
+      deviceInfo:
+        type: string
+      employeeId:
+        type: string
+      latitude:
+        type: number
+      longitude:
+        type: number
+      notes:
+        type: string
+      shiftId:
+        type: string
+      timestamp:
+        type: string
+      userId:
+        type: string
+    required:
+    - companyId
+    type: object
+  dto.CompanyError:
+    properties:
+      detail:
+        example: detail error
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.CompanyProfileResponse:
+    properties:
+      address:
+        type: string
+      annualRevenue:
+        type: number
+      businessCategory:
+        type: string
+      businessPermit:
+        type: string
+      businessType:
+        type: string
+      communicationPreference:
+        type: string
+      createdAt:
+        type: string
+      customerStatus:
+        type: string
+      dataOwner:
+        type: string
+      dataSource:
+        type: string
+      emailAddress:
+        type: string
+      employeeCount:
+        type: integer
+      foundedYear:
+        type: integer
+      id:
+        type: string
+      industry:
+        type: string
+      isActive:
+        type: boolean
+      keywords:
+        type: string
+      name:
+        type: string
+      notes:
+        type: string
+      npwp:
+        type: string
+      officeLatitude:
+        type: number
+      officeLongitude:
+        type: number
+      phoneNumber:
+        type: string
+      picture:
+        type: string
+      primaryContact:
+        type: string
+      radiusMeters:
+        type: integer
+      regionCode:
+        type: string
+      shifts:
+        items:
+          $ref: '#/definitions/dto.CompanyShiftResponse'
+        type: array
+      socialMedia:
+        items:
+          type: string
+        type: array
+      updatedAt:
+        type: string
+      website:
+        type: string
+    type: object
+  dto.CompanyShiftRequest:
+    properties:
+      endTime:
+        example: "17:00"
+        type: string
+      name:
+        example: Shift 1
+        type: string
+      startTime:
+        description: pakai string format HH:mm
+        example: "08:00"
+        type: string
+    type: object
+  dto.CompanyShiftResponse:
+    properties:
+      createdAt:
+        type: string
+      endTime:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      startTime:
+        description: di-serialize ke format "15:04"
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  dto.CompleteProfileError:
+    properties:
+      detail:
+        example: detail error
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.CompleteProfilePayload:
+    properties:
+      companyName:
+        example: PT. ABC
+        type: string
+      email:
+        example: jono@example.com
+        type: string
+      name:
+        example: Jono
+        type: string
+      needsProfile:
+        example: false
+        type: boolean
+      phoneNumber:
+        example: "081234567890"
+        type: string
+      role:
+        example: admin
+        type: string
+      userId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+    type: object
+  dto.CompleteProfileRequest:
+    properties:
+      companyName:
+        example: PT. ABC
+        type: string
+      name:
+        example: Jono
+        type: string
+      phoneNumber:
+        example: "081234567890"
+        type: string
+    required:
+    - companyName
+    - name
+    - phoneNumber
+    type: object
+  dto.CompleteProfileResponse:
+    properties:
+      accessToken:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      data:
+        $ref: '#/definitions/dto.CompleteProfilePayload'
+      message:
+        example: success
+        type: string
+    type: object
+  dto.CreateEmployeeRequest:
+    properties:
+      dateOfJoin:
+        example: "2022-01-01T00:00:00Z"
+        type: string
+      email:
+        example: jono@example.com
+        type: string
+      employeeIdCard:
+        example: "1234567890"
+        minLength: 3
+        type: string
+      name:
+        example: Jono
+        type: string
+      phoneNumber:
+        example: "081234567890"
+        type: string
+      roleId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      status:
+        description: default aktif
+        example: aktif
+        type: string
+    required:
+    - email
+    - employeeIdCard
+    - name
+    - phoneNumber
+    - roleId
+    type: object
+  dto.EmployeeError:
+    properties:
+      detail:
+        example: detail error
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.EmployeeListResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.EmployeePayload'
+        type: array
+      message:
+        example: success
+        type: string
+    type: object
+  dto.EmployeePayload:
+    properties:
+      createdAt:
+        example: "2022-01-01T00:00:00Z"
+        type: string
+      dateOfJoin:
+        example: "2022-01-01T00:00:00Z"
+        type: string
+      email:
+        example: jono@example.com
+        type: string
+      employeeIdCard:
+        example: "1234567890"
+        type: string
+      id:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      name:
+        example: Jono
+        type: string
+      phoneNumber:
+        example: "081234567890"
+        type: string
+      position:
+        example: admin
+        type: string
+      role:
+        $ref: '#/definitions/dto.RolePayloadMini'
+      status:
+        example: aktif
+        type: string
+      updatedAt:
+        example: "2022-01-01T00:00:00Z"
+        type: string
+      userId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+    type: object
+  dto.EmployeeResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.EmployeePayload'
+      message:
+        example: success
+        type: string
+    type: object
+  dto.ErrorPassword:
+    properties:
+      detail:
+        example: Error detail
+        type: string
+      error:
+        example: Error
+        type: string
+    type: object
+  dto.ForgotPasswordRequest:
+    properties:
+      email:
+        example: jono@example.com
+        type: string
+    required:
+    - email
+    type: object
+  dto.ForgotPasswordResponse:
+    properties:
+      message:
+        example: OTP has been sent to your email
+        type: string
+    type: object
+  dto.LeaveRequestCreateDTO:
+    properties:
+      companyId:
+        type: string
+      employeeId:
+        type: string
+      endDate:
+        type: string
+      files:
+        items:
+          $ref: '#/definitions/dto.LeaveRequestFileDTO'
+        type: array
+      leaveType:
+        enum:
+        - annual
+        - sick
+        - unpaid
+        type: string
+      reason:
+        type: string
+      startDate:
+        type: string
+    required:
+    - companyId
+    - employeeId
+    - endDate
+    - leaveType
+    - reason
+    - startDate
+    type: object
+  dto.LeaveRequestError:
+    properties:
+      detail:
+        type: string
+      error:
+        type: string
+    type: object
+  dto.LeaveRequestFileDTO:
+    properties:
+      filename:
+        type: string
+      size:
+        type: integer
+      url:
+        type: string
+    type: object
+  dto.LeaveRequestResponseDTO:
+    properties:
+      companyId:
+        type: string
+      createdAt:
+        type: string
+      employeeId:
+        type: string
+      endDate:
+        type: string
+      files:
+        items:
+          $ref: '#/definitions/dto.LeaveRequestFileDTO'
+        type: array
+      id:
+        type: string
+      leaveTicketId:
+        type: string
+      leaveType:
+        type: string
+      reason:
+        type: string
+      rejectReason:
+        type: string
+      reviewedAt:
+        type: string
+      reviewedBy:
+        type: string
+      startDate:
+        type: string
+      status:
+        type: string
+      ticketUsed:
+        type: integer
+      totalDays:
+        type: integer
+      updatedAt:
+        type: string
+    type: object
+  dto.LeaveRequestReviewDTO:
+    properties:
+      rejectReason:
+        type: string
+      reviewedBy:
+        type: string
+      status:
+        enum:
+        - approved
+        - rejected
+        type: string
+    required:
+    - reviewedBy
+    - status
+    type: object
+  dto.LoginError:
+    properties:
+      detail:
+        example: detail
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.LoginRequest:
+    properties:
+      email:
+        example: jono@example.com
+        type: string
+      password:
+        example: password
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  dto.LoginResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.UserPayload'
+      isNew:
+        type: boolean
+      needsProfile:
+        type: boolean
+      requiresOTP:
+        type: boolean
+    type: object
+  dto.LogoutError:
+    properties:
+      detail:
+        example: detail
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.LogoutResponse:
+    properties:
+      message:
+        example: success
+        type: string
+    type: object
+  dto.OAuthLoginError:
+    properties:
+      detail:
+        example: detail
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.OAuthLoginRequest:
+    properties:
+      idToken:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+    required:
+    - idToken
+    type: object
+  dto.OAuthLoginResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.UserPayload'
+      isNew:
+        type: boolean
+      needsProfile:
+        type: boolean
+      requiresOTP:
+        type: boolean
+    type: object
+  dto.OTPError:
+    properties:
+      detail:
+        example: error detail
+        type: string
+      error:
+        example: failed to send otp
+        type: string
+    type: object
+  dto.PermissionInfo:
+    properties:
+      action:
+        example: read
+        type: string
+      id:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      name:
+        example: Admin
+        type: string
+      resource:
+        example: users
+        type: string
+    type: object
+  dto.PermissionPayload:
+    properties:
+      action:
+        example: read
+        type: string
+      id:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      name:
+        example: Admin
+        type: string
+      resource:
+        example: users
+        type: string
+    type: object
+  dto.ResetPasswordRequest:
+    properties:
+      confirmPassword:
+        example: password
+        type: string
+      newPassword:
+        example: password
+        type: string
+    required:
+    - confirmPassword
+    - newPassword
+    type: object
+  dto.ResetPasswordResponse:
+    properties:
+      message:
+        example: OTP has been sent to your email
+        type: string
+    type: object
+  dto.RoleError:
+    properties:
+      detail:
+        example: detail
+        type: string
+      error:
+        example: error
+        type: string
+    type: object
+  dto.RolePayload:
+    properties:
+      description:
+        example: Admin role
+        type: string
+      id:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      name:
+        example: Admin
+        type: string
+      permissions:
+        items:
+          $ref: '#/definitions/dto.PermissionInfo'
+        type: array
+    type: object
+  dto.RolePayloadMini:
+    properties:
+      id:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      name:
+        example: HRD
+        type: string
+    type: object
+  dto.RoleRequest:
+    properties:
+      description:
+        example: Admin role
+        type: string
+      name:
+        example: Admin
+        minLength: 3
+        type: string
+      permissionIds:
+        example:
+        - 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        items:
+          type: string
+        type: array
+    required:
+    - description
+    - name
+    - permissionIds
+    type: object
+  dto.RoleResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.RolePayload'
+      message:
+        example: success
+        type: string
+    type: object
+  dto.SendOTPResponse:
+    properties:
+      message:
+        example: OTP resent successfully
+        type: string
+    type: object
+  dto.UpdateCompanyLocationRequest:
+    properties:
+      address:
+        example: Jl. Sudirman No. 10, Jakarta
+        type: string
+      officeLatitude:
+        example: -6.2
+        type: number
+      officeLongitude:
+        example: 106.816666
+        type: number
+      radiusMeters:
+        example: 100
+        type: integer
+    type: object
+  dto.UpdateCompanyLocationResponse:
+    properties:
+      address:
+        type: string
+      companyId:
+        type: string
+      officeLatitude:
+        type: number
+      officeLongitude:
+        type: number
+      radiusMeters:
+        type: integer
+    type: object
+  dto.UpdateCompanyProfileRequest:
+    properties:
+      annualRevenue:
+        type: number
+      businessCategory:
+        type: string
+      businessPermit:
+        type: string
+      businessType:
+        type: string
+      communicationPreference:
+        type: string
+      customerStatus:
+        type: string
+      dataOwner:
+        type: string
+      dataSource:
+        type: string
+      emailAddress:
+        type: string
+      employeeCount:
+        type: integer
+      foundedYear:
+        type: integer
+      industry:
+        type: string
+      isActive:
+        type: boolean
+      keywords:
+        type: string
+      name:
+        type: string
+      notes:
+        type: string
+      npwp:
+        type: string
+      phoneNumber:
+        type: string
+      picture:
+        type: string
+      primaryContact:
+        type: string
+      regionCode:
+        type: string
+      shifts:
+        items:
+          $ref: '#/definitions/dto.CompanyShiftRequest'
+        type: array
+      socialMedia:
+        items:
+          type: string
+        type: array
+      website:
+        type: string
+    type: object
+  dto.UpdateEmployeeRequest:
+    properties:
+      dateOfJoin:
+        example: "2022-10-01T00:00:00Z"
+        type: string
+      email:
+        example: joni@example.com
+        type: string
+      employeeIdCard:
+        example: "1234567890"
+        type: string
+      name:
+        example: Joni
+        minLength: 3
+        type: string
+      phoneNumber:
+        example: "081234567890"
+        type: string
+      roleId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      status:
+        example: aktif
+        type: string
+    required:
+    - email
+    - employeeIdCard
+    - name
+    - phoneNumber
+    - roleId
+    - status
+    type: object
+  dto.UserPayload:
+    properties:
+      companyId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      email:
+        example: jono@example.com
+        type: string
+      isVerified:
+        type: boolean
+      name:
+        example: Jono
+        type: string
+      role:
+        example: admin
+        type: string
+      roleId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+      userId:
+        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+        type: string
+    type: object
+  dto.VerifyOTPPasswordResponse:
+    properties:
+      message:
+        example: OTP verified successfully
+        type: string
+      resetToken:
+        example: jwt-token-for-reset-password
+        type: string
+    type: object
+  dto.VerifyOTPRequest:
+    properties:
+      otp:
+        type: string
+    required:
+    - otp
+    type: object
+  dto.VerifyOTPResponse:
+    properties:
+      accessToken:
+        type: string
+      email:
+        type: string
+      needsProfile:
+        type: boolean
+      role:
+        type: string
+      userId:
+        type: string
+    type: object
+host: 192.168.100.17:9090
+info:
+  contact:
+    email: gustianprayoga305@gmail.com
+    name: Gustian Prayoga Januar
+  description: API untuk autentikasi dan dashboard HCMOSI
+  termsOfService: http://swagger.io/terms/
+  title: HCMOSI Backend API
+  version: "1.0"
+paths:
+  /api/attendance:
+    get:
+      consumes:
+      - application/json
+      description: Endpoint for getting all attendances
+      parameters:
+      - description: Batas jumlah data per halaman (default 10)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset untuk pagination (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.AttendanceDTO'
+            type: array
+        "400":
+          description: Invalid company ID in token
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+        "401":
+          description: Unauthorized - missing company ID
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+        "500":
+          description: Internal server error - failed to get attendances
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+      security:
+      - ApiKeyAuth: []
+      summary: Get Attendances
+      tags:
+      - Attendance
+  /api/check-in:
+    post:
+      consumes:
+      - application/json
+      description: Endpoint for employee check-in. If shiftId is not provided, system
+        will auto-detect based on current time.
+      parameters:
+      - description: Check-In Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CheckInRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AttendanceDTO'
+        "400":
+          description: Invalid request or failed to check-in
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+        "401":
+          description: Unauthorized - invalid user or company ID
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+      security:
+      - ApiKeyAuth: []
+      summary: User Check-In
+      tags:
+      - Attendance
+  /api/check-out:
+    post:
+      consumes:
+      - application/json
+      description: Endpoint for employee check-out. If shiftId is not provided, system
+        will auto-detect based on current time.
+      parameters:
+      - description: Check-Out Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CheckOutRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.AttendanceDTO'
+        "400":
+          description: Invalid request or failed to check-out
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+        "401":
+          description: Unauthorized - missing or invalid user/company ID
+          schema:
+            $ref: '#/definitions/dto.AttendanceError'
+      security:
+      - ApiKeyAuth: []
+      summary: User Check-Out
+      tags:
+      - Attendance
+  /api/companies/{company_id}/employee/{employee_id}:
+    put:
+      consumes:
+      - application/json
+      description: Updates an employee's details for a specific company. Employee
+        ID and Company ID are automatically resolved from the authentication context.
+      parameters:
+      - description: Employee update request data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateEmployeeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful employee update response
+          schema:
+            $ref: '#/definitions/dto.EmployeeResponse'
+        "400":
+          description: Invalid request payload or employee ID
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "401":
+          description: Unauthorized (invalid or missing authentication)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Update Employee
+      tags:
+      - Employees
+  /api/company/{id}:
+    put:
+      consumes:
+      - application/json
+      description: Update the details of a company. Requires a valid JWT containing
+        userID and companyID.
+      parameters:
+      - description: Update Company Request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateCompanyProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CompanyProfileResponse'
+        "400":
+          description: Invalid request payload or invalid UUID
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "401":
+          description: Missing or invalid JWT token
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+      security:
+      - ApiKeyAuth: []
+      summary: Update company data
+      tags:
+      - Company Profile
+  /api/company/location:
+    put:
+      consumes:
+      - application/json
+      description: Update company office location (address, latitude, longitude, radius).
+        If latitude/longitude not provided, will resolve via OSM.
+      parameters:
+      - description: Update Company Location Request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateCompanyLocationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.UpdateCompanyLocationResponse'
+        "400":
+          description: Invalid request payload or invalid UUID
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "401":
+          description: Missing or invalid JWT token
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "404":
+          description: Company not found
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+      security:
+      - ApiKeyAuth: []
+      summary: Update company location
+      tags:
+      - Company Profile
+  /api/company/profile:
+    get:
+      consumes:
+      - application/json
+      description: Mengambil detail profil company berdasarkan company_id dari JWT
+        token
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.CompanyProfileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.CompanyError'
+      security:
+      - BearerAuth: []
+      summary: Get company profile
+      tags:
+      - Company Profile
+  /api/complete-profile/{user_id}:
+    post:
+      consumes:
+      - application/json
+      description: Updates a user's profile information based on the provided user
+        ID, access token, and request data
+      parameters:
+      - description: User ID
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: Bearer token in the format 'Bearer <token>'
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      - description: Profile completion request data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CompleteProfileRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful profile completion response
+          schema:
+            $ref: '#/definitions/dto.CompleteProfileResponse'
+        "400":
+          description: Invalid request payload or missing user_id example({"error":"invalid
+            request","detail":"invalid request payload"})
+          schema:
+            $ref: '#/definitions/dto.CompleteProfileError'
+        "401":
+          description: Unauthorized due to missing or invalid Authorization header
+            example({"error":"error","detail":"detail"})
+          schema:
+            $ref: '#/definitions/dto.CompleteProfileError'
+        "403":
+          description: Forbidden if token does not match user_id example({"error":"error","detail":"detail"})
+          schema:
+            $ref: '#/definitions/dto.CompleteProfileError'
+        "500":
+          description: Internal server error example({"error":"error","detail":"detail"})
+          schema:
+            $ref: '#/definitions/dto.CompleteProfileError'
+      security:
+      - ApiKeyAuth: []
+      summary: Complete User Profile
+      tags:
+      - Complete Profile
+  /api/employee:
+    delete:
+      consumes:
+      - application/json
+      description: Marks an employee as deleted (soft delete) for a company. Employee
+        ID and Company ID are resolved from the authentication context.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful soft delete response
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid employee ID or company ID
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "401":
+          description: Unauthorized (invalid or missing authentication)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Soft Delete Employee
+      tags:
+      - Employees
+    post:
+      consumes:
+      - application/json
+      description: Creates a new employee under the authenticated company. User ID
+        and Company ID are automatically resolved from the authentication context.
+      parameters:
+      - description: Employee creation request data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateEmployeeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful employee creation response
+          schema:
+            $ref: '#/definitions/dto.EmployeeResponse'
+        "400":
+          description: Invalid request payload
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "401":
+          description: Unauthorized (invalid or missing authentication)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Create Employee
+      tags:
+      - Employees
+  /api/employee/export:
+    get:
+      consumes:
+      - application/json
+      description: Generates and downloads an Excel file containing employee data
+        for a specific company. User ID and Company ID are resolved from the authentication
+        context.
+      produces:
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        "200":
+          description: Excel file containing employee data
+          schema:
+            type: file
+        "401":
+          description: Unauthorized (invalid user ID or company ID)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error or failed to write file
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Export Employees
+      tags:
+      - Employees
+  /api/employee/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Imports employee data from an uploaded Excel file for a specific
+        company. User ID and Company ID are resolved from the authentication context.
+      parameters:
+      - description: Excel file containing employee data
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful import response
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Missing or invalid file
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "401":
+          description: Unauthorized (invalid user ID or company ID)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error or failed to open file
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Import Employees
+      tags:
+      - Employees
+  /api/employee/permanent:
+    delete:
+      consumes:
+      - application/json
+      description: Permanently deletes an employee from a company. Employee ID and
+        Company ID are resolved from the authentication context.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful hard delete response
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Invalid employee ID or company ID
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "401":
+          description: Unauthorized (invalid or missing authentication)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Hard Delete Employee
+      tags:
+      - Employees
+  /api/employee/template:
+    get:
+      consumes:
+      - application/json
+      description: Generates an Excel template for importing employees. User ID and
+        Company ID are resolved from the authentication context.
+      produces:
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        "200":
+          description: Excel file containing the employee import template
+          schema:
+            type: file
+        "401":
+          description: Unauthorized (invalid user ID or company ID)
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error or failed to write file
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Download Employee Import Template
+      tags:
+      - Employees
+  /api/employees:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a list of all employees associated with the authenticated
+        company
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful response with list of employees
+          schema:
+            $ref: '#/definitions/dto.EmployeeListResponse'
+        "401":
+          description: Unauthorized due to invalid company ID
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Get All Employees
+      tags:
+      - Employees
+  /api/employees/search:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a list of employees for a specific company based on an
+        optional search query
+      parameters:
+      - description: Company ID (UUID) from authentication context
+        in: header
+        name: company_id
+        required: true
+        type: string
+      - description: Search query for filtering employees
+        in: query
+        name: q
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful response with list of employees
+          schema:
+            $ref: '#/definitions/dto.EmployeeListResponse'
+        "401":
+          description: Unauthorized due to invalid company ID
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.EmployeeError'
+      security:
+      - ApiKeyAuth: []
+      summary: Search Employees
+      tags:
+      - Employees
+  /api/forgot-password:
+    post:
+      consumes:
+      - application/json
+      description: Mengirim OTP untuk reset password ke email user
+      parameters:
+      - description: Email user
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ForgotPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ForgotPasswordResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+      summary: Forgot password - send OTP
+      tags:
+      - Authentication
+  /api/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticates a user using manual login credentials (email/username
+        and password)
+      parameters:
+      - description: Manual login request containing user credentials
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful login response with user details
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: Invalid request payload example({"error":"invalid request","detail":"invalid
+            request payload"})
+          schema:
+            $ref: '#/definitions/dto.LoginError'
+        "401":
+          description: Unauthorized due to invalid credentials example({"error":"unauthorized","detail":"invalid
+            credentials"})
+          schema:
+            $ref: '#/definitions/dto.LoginError'
+        "500":
+          description: Internal server error example({"error":"internal server error","detail":"internal
+            server error"})
+          schema:
+            $ref: '#/definitions/dto.LoginError'
+      summary: Manual Login
+      tags:
+      - Authentication
+  /api/logout:
+    post:
+      consumes:
+      - application/json
+      description: Invalidates the provided Bearer token to log out the user
+      parameters:
+      - description: Bearer token in the format 'Bearer <token>'
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful logout response
+          schema:
+            $ref: '#/definitions/dto.LogoutResponse'
+        "400":
+          description: Invalid request or malformed Authorization header example({"error":"error","detail":"detail"})
+          schema:
+            $ref: '#/definitions/dto.LogoutError'
+        "401":
+          description: Unauthorized due to missing or invalid Authorization header
+            example({"error":"error","detail":"detail"})
+          schema:
+            $ref: '#/definitions/dto.LogoutError'
+        "500":
+          description: Internal server error example({"error":"error","detail":"detail"})
+          schema:
+            $ref: '#/definitions/dto.LogoutError'
+      security:
+      - ApiKeyAuth: []
+      summary: User Logout
+      tags:
+      - Authentication
+  /api/my-work-leave:
+    get:
+      description: Get all leave requests submitted by the logged-in employee
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.LeaveRequestResponseDTO'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestError'
+      security:
+      - ApiKeyAuth: []
+      summary: Get leave requests by user
+      tags:
+      - Work Leave
+  /api/oauth:
+    post:
+      consumes:
+      - application/json
+      description: Authenticates a user using a Firebase ID token and returns user
+        details and access token
+      parameters:
+      - description: OAuth login request containing Firebase ID token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OAuthLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful login response with user details and access token
+          schema:
+            $ref: '#/definitions/dto.OAuthLoginResponse'
+        "400":
+          description: Invalid request payload example({"error":"invalid request","detail":"invalid
+            request payload"})
+          schema:
+            $ref: '#/definitions/dto.OAuthLoginError'
+        "401":
+          description: Invalid Firebase token example({"error":"invalid firebase token","detail":"invalid
+            firebase token"})
+          schema:
+            $ref: '#/definitions/dto.OAuthLoginError'
+        "500":
+          description: Internal server error example({"error":"internal server error","detail":"internal
+            server error"})
+          schema:
+            $ref: '#/definitions/dto.OAuthLoginError'
+      summary: OAuth Login
+      tags:
+      - Authentication
+  /api/permissions:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a list of all permissions associated with the authenticated
+        company. Company ID is taken from the authentication context (JWT).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful response with list of roles
+          schema:
+            items:
+              $ref: '#/definitions/dto.PermissionPayload'
+            type: array
+        "401":
+          description: Unauthorized (invalid or missing token / company ID)
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+      security:
+      - ApiKeyAuth: []
+      summary: Get All Permission
+      tags:
+      - Roles and Permissions
+  /api/resend-otp-forgot-password/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Send a new OTP code to the user's email for login verification
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SendOTPResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.OTPError'
+        "500":
+          description: Failed to send OTP
+          schema:
+            $ref: '#/definitions/dto.OTPError'
+      summary: Resend OTP to user's email
+      tags:
+      - OTP
+  /api/resend-otp/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Send a new OTP code to the user's email for login verification
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.SendOTPResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.OTPError'
+        "500":
+          description: Failed to send OTP
+          schema:
+            $ref: '#/definitions/dto.OTPError'
+      summary: Resend OTP to user's email
+      tags:
+      - OTP
+  /api/reset-password/{token}:
+    post:
+      consumes:
+      - application/json
+      description: Reset password menggunakan password baru setelah OTP diverifikasi
+      parameters:
+      - description: Reset token
+        in: path
+        name: token
+        required: true
+        type: string
+      - description: New Password & Confirm Password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ResetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ResetPasswordResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+      summary: Reset password
+      tags:
+      - Authentication
+  /api/role-and-permissions:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a list of all roles associated with the authenticated
+        company. Company ID is taken from the authentication context (JWT).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful response with list of roles
+          schema:
+            items:
+              $ref: '#/definitions/dto.RolePayload'
+            type: array
+        "401":
+          description: Unauthorized (invalid or missing token / company ID)
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+      security:
+      - ApiKeyAuth: []
+      summary: Get All Roles
+      tags:
+      - Roles and Permissions
+    post:
+      consumes:
+      - application/json
+      description: Creates a new role with specified permissions for a company. User
+        and company IDs are taken from the authentication context (JWT).
+      parameters:
+      - description: Role creation request data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful role creation response
+          schema:
+            $ref: '#/definitions/dto.RoleResponse'
+        "400":
+          description: Invalid request payload or missing permissions
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "401":
+          description: Unauthorized (invalid or missing token)
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+      security:
+      - ApiKeyAuth: []
+      summary: Create Role
+      tags:
+      - Roles and Permissions
+  /api/role-and-permissions/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Deletes a specific role for a company. Company ID is taken from
+        the authentication context (JWT).
+      parameters:
+      - description: Role ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful role deletion response
+          schema:
+            $ref: '#/definitions/dto.RoleResponse'
+        "400":
+          description: Invalid role ID
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "401":
+          description: Unauthorized (invalid or missing token)
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+      security:
+      - ApiKeyAuth: []
+      summary: Delete Role
+      tags:
+      - Roles and Permissions
+    put:
+      consumes:
+      - application/json
+      description: Updates a role's details and permissions for a specific company.
+        User and company IDs are taken from the authentication context (JWT).
+      parameters:
+      - description: Role ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Role update request data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful role update response
+          schema:
+            $ref: '#/definitions/dto.RoleResponse'
+        "400":
+          description: Invalid request payload or role ID
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "401":
+          description: Unauthorized (invalid or missing token)
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+      security:
+      - ApiKeyAuth: []
+      summary: Update Role
+      tags:
+      - Roles and Permissions
+  /api/role-and-permissions/search:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a list of roles for the authenticated company. Supports
+        optional keyword filtering.
+      parameters:
+      - description: Search keyword for filtering roles (e.g. role name, description)
+        in: query
+        name: q
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successful response with list of roles
+          schema:
+            items:
+              $ref: '#/definitions/dto.RolePayload'
+            type: array
+        "401":
+          description: Unauthorized (invalid or missing token / company ID)
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.RoleError'
+      security:
+      - ApiKeyAuth: []
+      summary: Search Roles
+      tags:
+      - Roles and Permissions
+  /api/verify-otp-forgot-password/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Verifikasi kode OTP untuk reset password
+      parameters:
+      - description: User ID and OTP
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.VerifyOTPRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.VerifyOTPPasswordResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorPassword'
+      summary: Verify OTP
+      tags:
+      - Authentication
+  /api/verify-otp/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Verify the OTP sent to user's email and generate access token if
+        valid
+      parameters:
+      - description: Verify OTP Request
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.VerifyOTPRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.VerifyOTPResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/dto.OTPError'
+        "401":
+          description: Unauthorized / invalid OTP
+          schema:
+            $ref: '#/definitions/dto.OTPError'
+      summary: Verify OTP for user login
+      tags:
+      - OTP
+  /api/work-leave:
+    post:
+      consumes:
+      - application/json
+      description: Employee submits a leave request (with reason, type, dates, files)
+      parameters:
+      - description: Leave Request Data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LeaveRequestCreateDTO'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestResponseDTO'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestError'
+      security:
+      - ApiKeyAuth: []
+      summary: Create a new leave request
+      tags:
+      - Work Leave
+  /api/work-leave-data:
+    get:
+      description: Admin/manager fetches all leave requests for their company
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.LeaveRequestResponseDTO'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestError'
+      security:
+      - ApiKeyAuth: []
+      summary: Get all leave requests for a company
+      tags:
+      - Work Leave
+  /api/work-leave/{id}/review:
+    put:
+      consumes:
+      - application/json
+      description: Manager approves or rejects a leave request
+      parameters:
+      - description: Leave Request ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Review Leave Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LeaveRequestReviewDTO'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestResponseDTO'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.LeaveRequestError'
+      security:
+      - ApiKeyAuth: []
+      summary: Review a leave request
+      tags:
+      - Work Leave
+schemes:
+- http
+swagger: "2.0"
