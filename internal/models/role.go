@@ -7,15 +7,16 @@ import (
 )
 
 type Role struct {
-	ID          uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
-	Name        string    `gorm:"type:varchar(255);not null;index:idx_company_role,unique" json:"name"`
-	Description string    `gorm:"type:varchar(255)" json:"description"`
+	ID               uuid.UUID       `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	CompanyProfileID uuid.UUID       `gorm:"type:uuid;not null;index" json:"companyProfileId"`
+	CompanyProfile   *CompanyProfile `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"companyProfile,omitempty"`
 
-	CompanyID *uuid.UUID `gorm:"type:uuid;index:idx_company_role,unique" json:"companyId"`
-	Company   Company    `gorm:"foreignKey:CompanyID;constraint;" json:"company"`
+	Name        string `gorm:"type:varchar(255);not null" json:"name"`
+	Description string `gorm:"type:text" json:"description"`
 
-	Permissions []Permissions `gorm:"many2many:role_permissions;joinForeignKey:RoleID;joinReferences:PermissionID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE;" json:"permissions"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
 
-	CreatedAt time.Time `gorm:"autoCreateTime" json:"createdAt"`
-	UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
+	Permissions []Permission `gorm:"many2many:role_permissions;constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
+	Employees   []Employee   `gorm:"foreignKey:RoleID" json:"employees,omitempty"`
 }

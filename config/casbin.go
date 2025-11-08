@@ -18,7 +18,7 @@ func InitCasbin(db *gorm.DB) *casbin.Enforcer {
 		log.Fatalf("Failed to initialize casbin adapter: %v", err)
 	}
 
-	enforcer, err := casbin.NewEnforcer("config/casbin_model.conf", adapter)
+	enforcer, err := casbin.NewEnforcer("config/casbinModel.conf", adapter)
 	if err != nil {
 		log.Fatalf("Failed to initialize casbin enforcer: %v", err)
 	}

@@ -7,19 +7,21 @@ import (
 	"gorm.io/datatypes"
 )
 
-type Users struct {
-    ID              uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
-    FirebaseUID     *string         `gorm:"type:varchar(255);uniqueIndex" json:"firebaseUid"`
-    Email           string         `gorm:"type:varchar(255);not null;uniqueIndex" json:"email"`
-    Password        string         `gorm:"type:varchar(255)" json:"password"`
-    PasswordDefault string         `gorm:"type:varchar(255)" json:"passwordDefault"`
-    IsVerified      bool           `gorm:"default:false" json:"isVerified"`
-    NeedsProfile    bool           `gorm:"default:false" json:"needsProfile"`
-    Attributes      datatypes.JSON `gorm:"type:jsonb;default:'{}'" json:"attributes"`
+type User struct {
+	ID uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
 
-    CompanyID *uuid.UUID `gorm:"type:uuid" json:"companyId"`
-    Company   *Company   `gorm:"foreignKey:CompanyID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL;" json:"company"`
+	CompanyProfileID *uuid.UUID      `gorm:"type:uuid;index" json:"companyProfileId"`
+	CompanyProfile   *CompanyProfile `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"companyProfile,omitempty"`
 
-    CreatedAt time.Time `gorm:"autoCreateTime" json:"createdAt"`
-    UpdatedAt time.Time `gorm:"autoUpdateTime" json:"updatedAt"`
+	FirebaseUID     *string        `gorm:"type:varchar(255);uniqueIndex" json:"firebaseUid"`
+	Email           string         `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
+	Password        string         `gorm:"type:varchar(255);not null" json:"password"`
+	PasswordDefault string         `gorm:"type:varchar(255)" json:"passwordDefault"`
+	IsVerified      bool           `json:"isVerified"`
+	NeedsProfile    bool           `json:"needsProfile"`
+	Attributes      datatypes.JSON `gorm:"type:jsonb;default:'{}'" json:"attributes"`
+	CreatedAt       time.Time      `json:"createdAt"`
+	UpdatedAt       time.Time      `json:"updatedAt"`
+
+	Employees []Employee `gorm:"foreignKey:UserID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"employees,omitempty"`
 }

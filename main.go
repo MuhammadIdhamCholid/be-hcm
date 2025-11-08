@@ -6,7 +6,6 @@
 // @contact.name Gustian Prayoga Januar
 // @contact.email gustianprayoga305@gmail.com
 
-// @host 192.168.100.17:9090
 // @BasePath /api
 // @schemes http
 
@@ -14,10 +13,11 @@ package main
 
 import (
 	"fmt"
-	"hcmosi-backend/config"
-	"hcmosi-backend/database"
-	"hcmosi-backend/internal/models"
-	"hcmosi-backend/internal/routes"
+	"humadify/config"
+	"humadify/database"
+	"humadify/internal/models"
+	"humadify/internal/routes"
+	"humadify/internal/utils"
 	"log"
 	"time"
 
@@ -26,6 +26,7 @@ import (
 )
 
 func main() {
+
 	// Load .env
 	config.LoadConfig()
 
@@ -36,6 +37,51 @@ func main() {
 	// Connect Postgres
 	database.ConnectPostgres()
 	db := database.DB
+
+	if err := database.DropAllTables(database.DB); err != nil {
+		log.Fatalf("Error dropping tables: %v", err)
+	}
+	if err := db.AutoMigrate(
+		// --- Base tables ---
+		&models.User{},
+		&models.CompanyProfile{},
+		&models.File{},
+		&models.Package{},
+
+		// --- Company-related & role-based tables ---
+		&models.Role{},
+		&models.Permission{},
+		&models.CompanyPackageHistory{},
+
+		// --- Organization structure ---
+		&models.Department{},
+		&models.JobVacancy{},
+		&models.Applicant{},
+
+		// --- Shift and Employee tables ---
+		&models.Shift{},
+		&models.Employee{},
+		&models.EmployeeShift{},
+
+		// --- Operational / transactional tables ---
+		&models.WorkPlan{},
+		&models.WorkTask{},
+		&models.LeaveTicket{},
+		&models.WorkLeave{},
+		&models.Attendance{},
+		&models.LogAction{},
+
+		// --- Casbin / auth policies ---
+		&models.CasbinRule{},
+	); err != nil {
+		log.Fatalf("failed to migrate database: %v", err)
+	}
+
+	if err := utils.SeedPackages(db); err != nil {
+		log.Fatalf("failed to seed packages: %v", err)
+	} else {
+		log.Println("✅ Packages seeded successfully")
+	}
 
 	// Connect Redis
 	database.ConnectRedis()
@@ -68,8 +114,8 @@ func main() {
 	addr := ":" + config.Cfg.AppPort
 	port := config.Cfg.AppPort
 
-	fmt.Println("🗄️ MinIO API available at:  http://192.168.100.17:9000")
-	fmt.Println("📊 MinIO WebUI available at: http://192.168.100.17:9001")
+	fmt.Println("🗄️ MinIO API available at:  http://localhost:9000")
+	fmt.Println("📊 MinIO WebUI available at: http://localhost:9001")
 	fmt.Printf("🚀 (Local) Server running at : http://localhost:%s\n", port)
 	fmt.Printf("📚 (Local) Swagger docs available at: http://localhost:%s/swagger/index.html\n", port)
 
@@ -87,17 +133,19 @@ func refreshTickets(db *gorm.DB) error {
 	}
 
 	for _, t := range tickets {
-		remaining := t.Quantity - t.Used
+		remaining := t.MaxQuantity - t.Used
 		if remaining < t.MaxQuantity {
-			t.Quantity = t.MaxQuantity
+			t.Used = 0
+			t.Year = time.Now().Year()
 			t.UpdatedAt = time.Now()
+
 			if err := db.Save(&t).Error; err != nil {
 				fmt.Printf("Failed to update ticket for employee %s type %s: %v\n", t.EmployeeID, t.LeaveType, err)
 			} else {
-				fmt.Printf("Ticket updated for employee %s type %s: Quantity set to %d\n", t.EmployeeID, t.LeaveType, t.Quantity)
+				fmt.Printf("Ticket updated for employee %s type %s: reset used to 0 for year %d\n", t.EmployeeID, t.LeaveType, t.Year)
 			}
 		} else {
-			fmt.Printf("Ticket for employee %s type %s is sufficient (%d remaining)\n", t.EmployeeID, t.LeaveType, remaining)
+			fmt.Printf("Ticket for employee %s type %s is up-to-date (%d remaining)\n", t.EmployeeID, t.LeaveType, remaining)
 		}
 	}
 

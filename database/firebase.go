@@ -3,10 +3,9 @@ package database
 import (
 	"context"
 	"fmt"
+	"humadify/config"
 	"log"
 	"os"
-
-	"hcmosi-backend/config"
 
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/auth"

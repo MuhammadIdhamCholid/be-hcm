@@ -2,12 +2,12 @@ package database
 
 import (
 	"context"
-	"log"
 	"fmt"
+	"humadify/config"
+	"log"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
-	"hcmosi-backend/config"
 )
 
 var MinioClient *minio.Client
@@ -26,7 +26,6 @@ func InitMinio() {
 
 	MinioClient = client
 
-	// ensure bucket exists
 	ctx := context.Background()
 	exists, err := client.BucketExists(ctx, cfg.MinioBucket)
 	if err != nil {

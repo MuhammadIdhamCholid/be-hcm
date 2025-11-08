@@ -3,10 +3,9 @@ package database
 import (
 	"context"
 	"fmt"
+	"humadify/config"
 	"log"
 	"time"
-
-	"hcmosi-backend/config"
 
 	"github.com/redis/go-redis/v9"
 )

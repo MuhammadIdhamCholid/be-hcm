@@ -16,6 +16,8 @@ type Config struct {
 	AppEnv         string
 	JwtSecret      string
 	JWTSecretBytes []byte
+	EncryptionKey  string
+	EncryptionKeyB []byte
 	Timezone       string
 
 	DBHost string
@@ -59,7 +61,6 @@ func LoadConfig(envFilePath ...string) {
 	viper.SetConfigType("env")
 	viper.AutomaticEnv()
 
-	// fallback untuk production
 	if env := viper.GetString("APP_ENV"); strings.ToLower(env) == "production" {
 		viper.SetConfigFile(".env.prod")
 	}
@@ -69,10 +70,11 @@ func LoadConfig(envFilePath ...string) {
 	}
 
 	Cfg = Config{
-		AppEnv:    viper.GetString("APP_ENV"),
-		AppPort:   viper.GetString("APP_PORT"),
-		JwtSecret: viper.GetString("JWT_SECRET"),
-		Timezone:  viper.GetString("TIMEZONE"),
+		AppEnv:        viper.GetString("APP_ENV"),
+		AppPort:       viper.GetString("APP_PORT"),
+		JwtSecret:     viper.GetString("JWT_SECRET"),
+		EncryptionKey: viper.GetString("ENCRYPT_KEY"),
+		Timezone:      viper.GetString("TIMEZONE"),
 
 		DBHost: viper.GetString("DB_HOST"),
 		DBPort: viper.GetString("DB_PORT"),
@@ -86,12 +88,12 @@ func LoadConfig(envFilePath ...string) {
 		RedisPass: viper.GetString("REDIS_PASSWORD"),
 		RedisAddr: fmt.Sprintf("%s:%s", viper.GetString("REDIS_HOST"), viper.GetString("REDIS_PORT")),
 
-		MinioEndpoint: viper.GetString("MINIO_ENDPOINT"),
-		MinioAccess:   viper.GetString("MINIO_ACCESS_KEY"),
-		MinioSecret:   viper.GetString("MINIO_SECRET_KEY"),
-		MinioBucket:   viper.GetString("MINIO_BUCKET_NAME"),
+		MinioEndpoint:  viper.GetString("MINIO_ENDPOINT"),
+		MinioAccess:    viper.GetString("MINIO_ACCESS_KEY"),
+		MinioSecret:    viper.GetString("MINIO_SECRET_KEY"),
+		MinioBucket:    viper.GetString("MINIO_BUCKET_NAME"),
 		MinioPublicURL: viper.GetString("MINIO_PUBLIC_URL"),
-		MinioUseSSL:   viper.GetBool("MINIO_USE_SSL"),
+		MinioUseSSL:    viper.GetBool("MINIO_USE_SSL"),
 
 		SMTPHost: viper.GetString("SMTP_HOST"),
 		SMTPPort: viper.GetString("SMTP_PORT"),
@@ -107,15 +109,40 @@ func LoadConfig(envFilePath ...string) {
 		if secret := os.Getenv("JWT_SECRET"); secret != "" {
 			Cfg.JwtSecret = secret
 		} else {
-			log.Fatalf("jwt secret not found")
+			log.Fatalf("JWT secret not found")
 		}
 	}
 
-	decoded, err := base64.StdEncoding.DecodeString(Cfg.JwtSecret)
+	decodedJWT, err := base64.StdEncoding.DecodeString(Cfg.JwtSecret)
 	if err != nil {
 		log.Fatalf("failed to decode jwt secret: %v", err)
 	}
-	Cfg.JWTSecretBytes = decoded
+	Cfg.JWTSecretBytes = decodedJWT
+
+	if Cfg.EncryptionKey == "" {
+		if key := os.Getenv("ENCRYPT_KEY"); key != "" {
+			Cfg.EncryptionKey = key
+		} else {
+			log.Fatalf("encryption key not found")
+		}
+	}
+
+	keyStr := strings.TrimSpace(Cfg.EncryptionKey)
+
+	decodedKey, err := base64.StdEncoding.DecodeString(keyStr)
+	if err == nil && isValidAESKeyLen(len(decodedKey)) {
+		Cfg.EncryptionKeyB = decodedKey
+	} else if isValidAESKeyLen(len(keyStr)) {
+		Cfg.EncryptionKeyB = []byte(keyStr)
+	} else {
+		log.Fatalf("invalid encryption key length: %d (must be 16, 24, or 32 bytes)", len(keyStr))
+	}
+
+	log.Printf("✅ Config loaded (env: %s, port: %s)", Cfg.AppEnv, Cfg.AppPort)
+}
+
+func isValidAESKeyLen(n int) bool {
+	return n == 16 || n == 24 || n == 32
 }
 
 func Atoi(s string) int {

@@ -19,14 +19,78 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/api/attendance": {
+        "/api/applicant-management/approved/{applicant_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update the status of an applicant (e.g. approve, reject, or move to the next stage) by applicant ID.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Applicant Management"
+                ],
+                "summary": "Update applicant status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Applicant ID (UUID)",
+                        "name": "applicant_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Applicant status update request payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ApprovalApplicantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Applicant status updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ApplicantPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid applicant ID, request body, or user/company context",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update applicant status",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/applicant-management/data": {
             "get": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Endpoint for getting all attendances",
+                "description": "Retrieve a list of all job applicants associated with the authenticated company profile.",
                 "consumes": [
                     "application/json"
                 ],
@@ -34,62 +98,45 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Attendance"
+                    "Applicant Management"
                 ],
-                "summary": "Get Attendances",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Batas jumlah data per halaman (default 10)",
-                        "name": "limit",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Offset untuk pagination (default 0)",
-                        "name": "offset",
-                        "in": "query"
-                    }
-                ],
+                "summary": "Get all applicants by company",
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "List of applicants retrieved successfully",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.AttendanceDTO"
-                            }
+                            "$ref": "#/definitions/dto.DataApplicant"
                         }
                     },
                     "400": {
-                        "description": "Invalid company ID in token",
+                        "description": "Invalid or missing company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized - missing company ID",
+                        "description": "Unauthorized access",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error - failed to get attendances",
+                        "description": "Failed to fetch applicants",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/check-in": {
-            "post": {
+        "/api/applicant-management/detail/{applicant_id}": {
+            "get": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Endpoint for employee check-in. If shiftId is not provided, system will auto-detect based on current time.",
+                "description": "Retrieve detailed information of a specific applicant belonging to the authenticated company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -97,160 +144,434 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Attendance"
+                    "Applicant Management"
                 ],
-                "summary": "User Check-In",
+                "summary": "Get applicant detail",
                 "parameters": [
                     {
-                        "description": "Check-In Request",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.CheckInRequest"
-                        }
+                        "type": "string",
+                        "description": "Applicant ID (UUID)",
+                        "name": "applicant_id",
+                        "in": "path",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Applicant detail retrieved successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceDTO"
+                            "$ref": "#/definitions/dto.ApplicantPayload"
                         }
                     },
                     "400": {
-                        "description": "Invalid request or failed to check-in",
+                        "description": "Invalid applicant ID or company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized - invalid user or company ID",
+                        "description": "Unauthorized access",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/check-out": {
-            "post": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Endpoint for employee check-out. If shiftId is not provided, system will auto-detect based on current time.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Attendance"
-                ],
-                "summary": "User Check-Out",
-                "parameters": [
-                    {
-                        "description": "Check-Out Request",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.CheckOutRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/dto.AttendanceDTO"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
-                    "400": {
-                        "description": "Invalid request or failed to check-out",
+                    "404": {
+                        "description": "Applicant not found or not part of this company",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized - missing or invalid user/company ID",
-                        "schema": {
-                            "$ref": "#/definitions/dto.AttendanceError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/companies/{company_id}/employee/{employee_id}": {
-            "put": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Updates an employee's details for a specific company. Employee ID and Company ID are automatically resolved from the authentication context.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Employees"
-                ],
-                "summary": "Update Employee",
-                "parameters": [
-                    {
-                        "description": "Employee update request data",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.UpdateEmployeeRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful employee update response",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request payload or employee ID",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing authentication)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/company/location": {
-            "put": {
+        "/api/attendance/create": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Update company office location (address, latitude, longitude, radius). If latitude/longitude not provided, will resolve via OSM.",
+                "description": "Record a new employee attendance entry (check-in or check-out) for the authenticated user and company.",
                 "consumes": [
                     "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Attendance"
+                ],
+                "summary": "Create new attendance record",
+                "parameters": [
+                    {
+                        "description": "Attendance creation request payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AttendanceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Attendance created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AttendancePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, employee, or company ID / malformed request payload",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create attendance record",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/attendance/data": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve a list of all employee attendance records associated with the authenticated company profile.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Attendance Management"
+                ],
+                "summary": "Get all attendance records by company",
+                "responses": {
+                    "200": {
+                        "description": "List of attendance records retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataAttendance"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or missing company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch attendance records",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/attendance/download": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Download attendance data for a company within a specific date range or filter, in PDF or CSV format.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/pdf",
+                    "text/csv"
+                ],
+                "tags": [
+                    "Attendance Management"
+                ],
+                "summary": "Download employee attendance records",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Start date (format: 2006-01-02)",
+                        "name": "startDate",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End date (format: 2006-01-02)",
+                        "name": "endDate",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "pdf",
+                            "csv"
+                        ],
+                        "type": "string",
+                        "description": "Download format (pdf or csv)",
+                        "name": "format",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Attendance data file (PDF or CSV)",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID or invalid request query",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to download attendance data",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/attendance/filter-month": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve employee attendance records for a specific month and year within a company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Attendance Management"
+                ],
+                "summary": "Filter attendance records by month and year",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Month (1–12)",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Year (e.g., 2025)",
+                        "name": "year",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Attendance records filtered successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataAttendance"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company profile ID or invalid month/year parameter",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to filter attendance by month",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/attendance/history": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve attendance history for the authenticated employee within an optional date range.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Attendance"
+                ],
+                "summary": "Get employee attendance history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Start date filter (format: 02 January 2006)",
+                        "name": "startDate",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "End date filter (format: 02 January 2006)",
+                        "name": "endDate",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Attendance history retrieved successfully",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.DataAttendance"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid employee/company ID or date format",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch attendance history",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/attendance/search": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Search and filter employee attendance records by name, date, type, or status for the authenticated company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Attendance Management"
+                ],
+                "summary": "Search attendance records",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search keyword (e.g., employee name)",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by date (format: 02 January 2006)",
+                        "name": "date",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by attendance type (e.g., check-in, check-out)",
+                        "name": "type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Filter by attendance status (e.g., present, late, absent)",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Filtered attendance records retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataAttendance"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or missing company profile ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized access",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to search attendance records",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/company-profile/create-document": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Upload a new document (PDF, image, etc.) for the authenticated company profile.",
+                "consumes": [
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -258,60 +579,64 @@ const docTemplate = `{
                 "tags": [
                     "Company Profile"
                 ],
-                "summary": "Update company location",
+                "summary": "Upload a company document",
                 "parameters": [
                     {
-                        "description": "Update Company Location Request",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.UpdateCompanyLocationRequest"
-                        }
+                        "type": "file",
+                        "description": "File to upload",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Custom file name (optional)",
+                        "name": "fileName",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Document uploaded successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.UpdateCompanyLocationResponse"
+                            "$ref": "#/definitions/dto.CompanyProfileResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload or invalid UUID",
+                        "description": "Invalid company ID or missing file",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Missing or invalid JWT token",
+                        "description": "Unauthorized - missing or invalid credentials",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "404": {
                         "description": "Company not found",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error",
+                        "description": "Failed to upload company document",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/company/profile": {
+        "/api/company-profile/data": {
             "get": {
                 "security": [
                     {
-                        "BearerAuth": []
+                        "ApiKeyAuth": []
                     }
                 ],
-                "description": "Mengambil detail profil company berdasarkan company_id dari JWT token",
+                "description": "Retrieve the detailed company profile for the authenticated user's company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -321,43 +646,159 @@ const docTemplate = `{
                 "tags": [
                     "Company Profile"
                 ],
-                "summary": "Get company profile",
+                "summary": "Get company profile data",
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Company profile retrieved successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.CompanyProfileResponse"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "Unauthorized - missing or invalid credentials",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "Company profile not found",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve company profile",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/company/{id}": {
+        "/api/company-profile/data/document": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Fetch all uploaded documents for a specific company",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Company Profile"
+                ],
+                "summary": "Get all company documents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID (UUID)",
+                        "name": "company_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of company documents",
+                        "schema": {
+                            "$ref": "#/definitions/dto.FileDocumentData"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch company documents",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/company-profile/document/{file_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Remove an existing company document by its file ID.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Company Profile"
+                ],
+                "summary": "Delete a company document",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "File ID (UUID)",
+                        "name": "file_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Company document deleted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID or file ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - missing or invalid credentials",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Company or document not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to delete company document",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/company-profile/update/company-information": {
             "put": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Update the details of a company. Requires a valid JWT containing userID and companyID.",
+                "description": "Update general information of the company such as name, address, contact, and business details.",
                 "consumes": [
                     "application/json"
                 ],
@@ -367,41 +808,160 @@ const docTemplate = `{
                 "tags": [
                     "Company Profile"
                 ],
-                "summary": "Update company data",
+                "summary": "Update company information",
                 "parameters": [
                     {
-                        "description": "Update Company Request",
-                        "name": "body",
+                        "description": "Company information update payload",
+                        "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.UpdateCompanyProfileRequest"
+                            "$ref": "#/definitions/dto.CompanyInformationUpdate"
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Company information updated successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.CompanyProfileResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload or invalid UUID",
+                        "description": "Invalid request body or parameters",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Missing or invalid JWT token",
+                        "description": "Unauthorized - missing or invalid credentials",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error",
+                        "description": "Failed to update company information",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompanyError"
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/company-profile/update/picture": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update or replace the company’s profile picture. Requires user and employee authentication.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Company Profile"
+                ],
+                "summary": "Update company profile picture",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID (UUID)",
+                        "name": "company_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Company profile picture file (PNG, JPG, JPEG)",
+                        "name": "picture",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Company picture updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CompanyProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters or body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - missing or invalid credentials",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update company picture",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/company/update/company-owner": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update the owner or founder details of the company such as name, email, and contact info.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Company Profile"
+                ],
+                "summary": "Update company owner information",
+                "parameters": [
+                    {
+                        "description": "Owner information update payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OwnerInformationUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Owner information updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.CompanyProfileResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request body or parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - missing or invalid credentials",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update owner information",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -414,7 +974,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Updates a user's profile information based on the provided user ID, access token, and request data",
+                "description": "Completes the user profile by updating necessary fields. Requires authentication.",
                 "consumes": [
                     "application/json"
                 ],
@@ -424,7 +984,7 @@ const docTemplate = `{
                 "tags": [
                     "Complete Profile"
                 ],
-                "summary": "Complete User Profile",
+                "summary": "Complete user profile",
                 "parameters": [
                     {
                         "type": "string",
@@ -434,15 +994,8 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "type": "string",
-                        "description": "Bearer token in the format 'Bearer \u003ctoken\u003e'",
-                        "name": "Authorization",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
-                        "description": "Profile completion request data",
-                        "name": "request",
+                        "description": "Complete Profile Request",
+                        "name": "payload",
                         "in": "body",
                         "required": true,
                         "schema": {
@@ -452,46 +1005,40 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Successful profile completion response",
+                        "description": "Profile completed successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.CompleteProfileResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload or missing user_id example({\"error\":\"invalid request\",\"detail\":\"invalid request payload\"})",
+                        "description": "Invalid request",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompleteProfileError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized due to missing or invalid Authorization header example({\"error\":\"error\",\"detail\":\"detail\"})",
+                        "description": "Unauthorized / missing or invalid user_id",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompleteProfileError"
-                        }
-                    },
-                    "403": {
-                        "description": "Forbidden if token does not match user_id example({\"error\":\"error\",\"detail\":\"detail\"})",
-                        "schema": {
-                            "$ref": "#/definitions/dto.CompleteProfileError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error example({\"error\":\"error\",\"detail\":\"detail\"})",
+                        "description": "Failed to complete profile",
                         "schema": {
-                            "$ref": "#/definitions/dto.CompleteProfileError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/employee": {
+        "/api/department/create": {
             "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Creates a new employee under the authenticated company. User ID and Company ID are automatically resolved from the authentication context.",
+                "description": "Create a new department within the authenticated user's company profile.",
                 "consumes": [
                     "application/json"
                 ],
@@ -499,54 +1046,102 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Employees"
+                    "Department Management"
                 ],
-                "summary": "Create Employee",
+                "summary": "Create a new department",
                 "parameters": [
                     {
-                        "description": "Employee creation request data",
-                        "name": "request",
+                        "description": "Department creation payload",
+                        "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.CreateEmployeeRequest"
+                            "$ref": "#/definitions/dto.DepartmentRequest"
                         }
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Successful employee creation response",
+                    "201": {
+                        "description": "Department created successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeResponse"
+                            "$ref": "#/definitions/dto.DepartmentPayload"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload",
+                        "description": "Invalid request payload or failed to create department",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized (invalid or missing authentication)",
+                        "description": "Unauthorized - missing or invalid credentials",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
-            },
+            }
+        },
+        "/api/department/data": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve all departments for the authenticated user's company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Department Management"
+                ],
+                "summary": "Get all departments",
+                "responses": {
+                    "200": {
+                        "description": "Departments fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataDepartment"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch departments",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/department/delete/{department_id}": {
             "delete": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Marks an employee as deleted (soft delete) for a company. Employee ID and Company ID are resolved from the authentication context.",
+                "description": "Delete a department by its ID within the authenticated user's company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -554,35 +1149,372 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Employees"
+                    "Department Management"
                 ],
-                "summary": "Soft Delete Employee",
+                "summary": "Delete a department",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Department ID (UUID)",
+                        "name": "department_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "Successful soft delete response",
+                        "description": "Department deleted successfully",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/dto.Success"
                         }
                     },
                     "400": {
-                        "description": "Invalid employee ID or company ID",
+                        "description": "Invalid parameter or failed to delete department",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized (invalid or missing authentication)",
+                        "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/department/update/{department_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update department details for a specific department ID within the authenticated user's company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Department Management"
+                ],
+                "summary": "Update an existing department",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Department ID (UUID)",
+                        "name": "department_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Department update payload",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DepartmentRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Department updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DepartmentPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or failed to update department",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/employee/assign-shift": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Assign a specific shift to one or more employees within the authenticated user's company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employee Management"
+                ],
+                "summary": "Assign shift to multiple employees",
+                "parameters": [
+                    {
+                        "description": "Shift assignment request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AssignShiftRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shift assigned successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.EmployeePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/employee/create": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Create a new employee within the authenticated user's company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employee Management"
+                ],
+                "summary": "Create a new employee",
+                "parameters": [
+                    {
+                        "description": "Employee creation request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.EmployeeCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Employee created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.EmployeePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/employee/data": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve all employees for the authenticated user's company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employee Management"
+                ],
+                "summary": "Get all employees",
+                "responses": {
+                    "200": {
+                        "description": "List of employees",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataEmployee"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user ID or company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/employee/delete/{employee_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Delete an employee from the authenticated user's company by employee ID.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employee Management"
+                ],
+                "summary": "Delete an employee",
+                "responses": {
+                    "200": {
+                        "description": "Employee deleted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/employee/detail/{employee_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve detailed information of a specific employee by employee ID.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employee Management"
+                ],
+                "summary": "Get employee detail",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Employee ID",
+                        "name": "employee_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Employee detail retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.EmployeePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid employee ID or company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Employee not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -595,34 +1527,31 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Generates and downloads an Excel file containing employee data for a specific company. User ID and Company ID are resolved from the authentication context.",
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Export all employees of a company as an Excel file",
                 "produces": [
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 ],
                 "tags": [
-                    "Employees"
+                    "Employee Management"
                 ],
-                "summary": "Export Employees",
+                "summary": "Export employees to Excel",
                 "responses": {
                     "200": {
-                        "description": "Excel file containing employee data",
+                        "description": "Employees exported successfully",
                         "schema": {
                             "type": "file"
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized (invalid user ID or company ID)",
+                    "400": {
+                        "description": "Invalid company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error or failed to write file",
+                        "description": "Failed to export employees",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -635,7 +1564,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Imports employee data from an uploaded Excel file for a specific company. User ID and Company ID are resolved from the authentication context.",
+                "description": "Import employees using an Excel file upload",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -643,13 +1572,13 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Employees"
+                    "Employee Management"
                 ],
-                "summary": "Import Employees",
+                "summary": "Import employees from Excel",
                 "parameters": [
                     {
                         "type": "file",
-                        "description": "Excel file containing employee data",
+                        "description": "Excel file",
                         "name": "file",
                         "in": "formData",
                         "required": true
@@ -657,41 +1586,34 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Successful import response",
+                        "description": "Employees imported successfully",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/dto.EmployeePayload"
                         }
                     },
                     "400": {
-                        "description": "Missing or invalid file",
+                        "description": "Invalid file or UUID",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid user ID or company ID)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error or failed to open file",
+                        "description": "Failed to import employees",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/employee/permanent": {
-            "delete": {
+        "/api/employee/search": {
+            "get": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Permanently deletes an employee from a company. Employee ID and Company ID are resolved from the authentication context.",
+                "description": "Search employees by name or other attributes using a query string",
                 "consumes": [
                     "application/json"
                 ],
@@ -699,35 +1621,35 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Employees"
+                    "Employee Management"
                 ],
-                "summary": "Hard Delete Employee",
+                "summary": "Search employees",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search query",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
-                        "description": "Successful hard delete response",
+                        "description": "Search results",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/dto.DataEmployee"
                         }
                     },
                     "400": {
-                        "description": "Invalid employee ID or company ID",
+                        "description": "Invalid user ID or company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing authentication)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error",
+                        "description": "Failed to search employees",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -740,7 +1662,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Generates an Excel template for importing employees. User ID and Company ID are resolved from the authentication context.",
+                "description": "Generate an Excel template for bulk employee import",
                 "consumes": [
                     "application/json"
                 ],
@@ -748,39 +1670,39 @@ const docTemplate = `{
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 ],
                 "tags": [
-                    "Employees"
+                    "Employee Management"
                 ],
-                "summary": "Download Employee Import Template",
+                "summary": "Generate employee template",
                 "responses": {
                     "200": {
-                        "description": "Excel file containing the employee import template",
+                        "description": "Employee template generated successfully",
                         "schema": {
                             "type": "file"
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized (invalid user ID or company ID)",
+                    "400": {
+                        "description": "Invalid company ID, user ID, or employee ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error or failed to write file",
+                        "description": "Failed to generate template",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/employees": {
-            "get": {
+        "/api/employee/update/{employee_id}": {
+            "put": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retrieves a list of all employees associated with the authenticated company",
+                "description": "Update an employee's information within the authenticated user's company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -788,81 +1710,43 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Employees"
+                    "Employee Management"
                 ],
-                "summary": "Get All Employees",
-                "responses": {
-                    "200": {
-                        "description": "Successful response with list of employees",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeListResponse"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized due to invalid company ID",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/employees/search": {
-            "get": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Retrieves a list of employees for a specific company based on an optional search query",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Employees"
-                ],
-                "summary": "Search Employees",
+                "summary": "Update an employee",
                 "parameters": [
                     {
-                        "type": "string",
-                        "description": "Company ID (UUID) from authentication context",
-                        "name": "company_id",
-                        "in": "header",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Search query for filtering employees",
-                        "name": "q",
-                        "in": "query"
+                        "description": "Employee update request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.EmployeeUpdateRequest"
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Successful response with list of employees",
+                        "description": "Employee updated successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeListResponse"
+                            "$ref": "#/definitions/dto.EmployeePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized due to invalid company ID",
+                        "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeeError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -870,7 +1754,7 @@ const docTemplate = `{
         },
         "/api/forgot-password": {
             "post": {
-                "description": "Mengirim OTP untuk reset password ke email user",
+                "description": "Sends an OTP to the user's email to start the forgot password process",
                 "consumes": [
                     "application/json"
                 ],
@@ -880,11 +1764,11 @@ const docTemplate = `{
                 "tags": [
                     "Authentication"
                 ],
-                "summary": "Forgot password - send OTP",
+                "summary": "Request forgot password OTP",
                 "parameters": [
                     {
-                        "description": "Email user",
-                        "name": "body",
+                        "description": "Forgot Password Request",
+                        "name": "payload",
                         "in": "body",
                         "required": true,
                         "schema": {
@@ -894,162 +1778,508 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "OTP sent successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.ForgotPasswordResponse"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid request",
                         "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Failed to send OTP",
                         "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/login": {
-            "post": {
-                "description": "Authenticates a user using manual login credentials (email/username and password)",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Authentication"
-                ],
-                "summary": "Manual Login",
-                "parameters": [
-                    {
-                        "description": "Manual login request containing user credentials",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.LoginRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful login response with user details",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LoginResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request payload example({\"error\":\"invalid request\",\"detail\":\"invalid request payload\"})",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LoginError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized due to invalid credentials example({\"error\":\"unauthorized\",\"detail\":\"invalid credentials\"})",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LoginError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error example({\"error\":\"internal server error\",\"detail\":\"internal server error\"})",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LoginError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/logout": {
+        "/api/job-vacancy/create": {
             "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Invalidates the provided Bearer token to log out the user",
+                "description": "Create a job vacancy with picture and qualifications",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Authentication"
+                    "Job Vacancy Management"
                 ],
-                "summary": "User Logout",
+                "summary": "Create a new job vacancy",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Bearer token in the format 'Bearer \u003ctoken\u003e'",
-                        "name": "Authorization",
-                        "in": "header",
+                        "description": "Job title",
+                        "name": "title",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job description",
+                        "name": "description",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Job image",
+                        "name": "picture",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "List of qualifications",
+                        "name": "qualification",
+                        "in": "formData",
                         "required": true
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "Successful logout response",
+                    "201": {
+                        "description": "Job vacancy created successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.LogoutResponse"
+                            "$ref": "#/definitions/dto.JobVacancyPayload"
                         }
                     },
                     "400": {
-                        "description": "Invalid request or malformed Authorization header example({\"error\":\"error\",\"detail\":\"detail\"})",
+                        "description": "Invalid payload, missing picture, or qualifications",
                         "schema": {
-                            "$ref": "#/definitions/dto.LogoutError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized due to missing or invalid Authorization header example({\"error\":\"error\",\"detail\":\"detail\"})",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LogoutError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error example({\"error\":\"error\",\"detail\":\"detail\"})",
+                        "description": "Failed to create job vacancy",
                         "schema": {
-                            "$ref": "#/definitions/dto.LogoutError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/my-work-leave": {
+        "/api/job-vacancy/data": {
             "get": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Get all leave requests submitted by the logged-in employee",
+                "description": "Retrieve all job vacancies for the authenticated company",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Work Leave"
+                    "Job Vacancy Management"
                 ],
-                "summary": "Get leave requests by user",
+                "summary": "Get all job vacancies",
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Job vacancies fetched successfully",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.LeaveRequestResponseDTO"
-                            }
+                            "$ref": "#/definitions/dto.DataJobVacancy"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch job vacancies",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/job-vacancy/delete/{job_vacancy_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Delete a job vacancy by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Job Vacancy Management"
+                ],
+                "summary": "Delete a job vacancy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job vacancy ID",
+                        "name": "job_vacancy_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job vacancy deleted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid job vacancy ID or UUIDs",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to delete job vacancy",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/job-vacancy/detail/{job_vacancy_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve details of a single job vacancy by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Job Vacancy Management"
+                ],
+                "summary": "Get job vacancy detail",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job vacancy ID",
+                        "name": "job_vacancy_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job vacancy detail fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid job vacancy ID or company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch job vacancy detail",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/job-vacancy/update/{job_vacancy_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update a job vacancy including optional picture and qualifications",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Job Vacancy Management"
+                ],
+                "summary": "Update an existing job vacancy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job vacancy ID",
+                        "name": "job_vacancy_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job title",
+                        "name": "title",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job description",
+                        "name": "description",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Job image",
+                        "name": "picture",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "List of qualifications",
+                        "name": "qualification",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job vacancy updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid payload or job vacancy ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update job vacancy",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/landing-page/create-applicant/:company_id/:job_vacancy_id": {
+            "post": {
+                "description": "Handle job applicant submission with required CV and certificate file uploads.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Landing Page"
+                ],
+                "summary": "Create a new job applicant",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID (UUID)",
+                        "name": "company_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Job Vacancy ID (UUID)",
+                        "name": "job_vacancy_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full name of the applicant",
+                        "name": "fullName",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Phone number of the applicant",
+                        "name": "phoneNumber",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Email address of the applicant",
+                        "name": "email",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Home address of the applicant",
+                        "name": "address",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "LinkedIn profile URL",
+                        "name": "linkedinURL",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Portfolio URL",
+                        "name": "portfolioURL",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "CV file (PDF or DOCX)",
+                        "name": "cvFile",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Certificate file (PDF or DOCX)",
+                        "name": "certificateFile",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Applicant created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ApplicantPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or missing parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestError"
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create applicant",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/landing-page/data-job-vacancy": {
+            "get": {
+                "description": "Retrieve a list of currently open job vacancies to display on the landing page.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Landing Page"
+                ],
+                "summary": "Get open job vacancies for landing page",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Maximum number of job vacancies to retrieve (default: 10)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of open job vacancies retrieved successfully",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.DataJobVacancy"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid query parameter (e.g. limit must be a positive integer)",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch job vacancies",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/landing-page/detail-job-vacancy/{job_vacancy_id}": {
+            "get": {
+                "description": "Retrieve detailed information about a specific job vacancy by its ID.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Landing Page"
+                ],
+                "summary": "Get job vacancy details",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Job Vacancy ID (UUID)",
+                        "name": "job_vacancy_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Job vacancy detail retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid job vacancy ID format",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Job vacancy not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -1057,7 +2287,7 @@ const docTemplate = `{
         },
         "/api/oauth": {
             "post": {
-                "description": "Authenticates a user using a Firebase ID token and returns user details and access token",
+                "description": "Authenticate user via Firebase OAuth token and return access credentials.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1067,10 +2297,10 @@ const docTemplate = `{
                 "tags": [
                     "Authentication"
                 ],
-                "summary": "OAuth Login",
+                "summary": "OAuth Login (Firebase)",
                 "parameters": [
                     {
-                        "description": "OAuth login request containing Firebase ID token",
+                        "description": "OAuth Login Request",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -1081,148 +2311,35 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Successful login response with user details and access token",
+                        "description": "Successfully authenticated user",
                         "schema": {
-                            "$ref": "#/definitions/dto.OAuthLoginResponse"
+                            "$ref": "#/definitions/dto.LoginResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload example({\"error\":\"invalid request\",\"detail\":\"invalid request payload\"})",
+                        "description": "Invalid request payload",
                         "schema": {
-                            "$ref": "#/definitions/dto.OAuthLoginError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Invalid Firebase token example({\"error\":\"invalid firebase token\",\"detail\":\"invalid firebase token\"})",
+                        "description": "Invalid or expired Firebase token",
                         "schema": {
-                            "$ref": "#/definitions/dto.OAuthLoginError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error example({\"error\":\"internal server error\",\"detail\":\"internal server error\"})",
+                        "description": "Internal server error while processing login",
                         "schema": {
-                            "$ref": "#/definitions/dto.OAuthLoginError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/permissions": {
-            "get": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Retrieves a list of all permissions associated with the authenticated company. Company ID is taken from the authentication context (JWT).",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Roles and Permissions"
-                ],
-                "summary": "Get All Permission",
-                "responses": {
-                    "200": {
-                        "description": "Successful response with list of roles",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.PermissionPayload"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing token / company ID)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/resend-otp-forgot-password/{id}": {
+        "/api/resend-otp-forgot-password/{user_id}": {
             "post": {
-                "description": "Send a new OTP code to the user's email for login verification",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "OTP"
-                ],
-                "summary": "Resend OTP to user's email",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/dto.SendOTPResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request",
-                        "schema": {
-                            "$ref": "#/definitions/dto.OTPError"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to send OTP",
-                        "schema": {
-                            "$ref": "#/definitions/dto.OTPError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/resend-otp/{id}": {
-            "post": {
-                "description": "Send a new OTP code to the user's email for login verification",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "OTP"
-                ],
-                "summary": "Resend OTP to user's email",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/dto.SendOTPResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request",
-                        "schema": {
-                            "$ref": "#/definitions/dto.OTPError"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to send OTP",
-                        "schema": {
-                            "$ref": "#/definitions/dto.OTPError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/reset-password/{token}": {
-            "post": {
-                "description": "Reset password menggunakan password baru setelah OTP diverifikasi",
+                "description": "Resends a new OTP to the user's email for password reset",
                 "consumes": [
                     "application/json"
                 ],
@@ -1232,18 +2349,103 @@ const docTemplate = `{
                 "tags": [
                     "Authentication"
                 ],
-                "summary": "Reset password",
+                "summary": "Resend OTP for forgot password",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Reset token",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OTP resent successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.VerifyOTPPasswordResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to resend OTP",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/resend-otp/{user_id}": {
+            "post": {
+                "description": "Resend the OTP code for user verification (e.g., if the previous code expired or was not received).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Resend OTP",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID (UUID)",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OTP resent successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ResendOTPResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user_id",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to resend OTP",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/reset-password/{token}": {
+            "post": {
+                "description": "Resets the user's password using a valid token after OTP verification",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Reset user password",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Reset Token",
                         "name": "token",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "New Password \u0026 Confirm Password",
-                        "name": "body",
+                        "description": "Reset Password Request",
+                        "name": "payload",
                         "in": "body",
                         "required": true,
                         "schema": {
@@ -1253,81 +2455,34 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Password reset successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.ResetPasswordResponse"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid request",
                         "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "Failed to reset password",
                         "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/role-and-permissions": {
-            "get": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Retrieves a list of all roles associated with the authenticated company. Company ID is taken from the authentication context (JWT).",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Roles and Permissions"
-                ],
-                "summary": "Get All Roles",
-                "responses": {
-                    "200": {
-                        "description": "Successful response with list of roles",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.RolePayload"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing token / company ID)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
-                        }
-                    }
-                }
-            },
+        "/api/role-permission/create": {
             "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Creates a new role with specified permissions for a company. User and company IDs are taken from the authentication context (JWT).",
+                "description": "Create a role and assign permissions for the authenticated user's company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1335,169 +2490,222 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Roles and Permissions"
+                    "Role And Permission"
                 ],
-                "summary": "Create Role",
+                "summary": "Create a new role with permissions",
                 "parameters": [
                     {
-                        "description": "Role creation request data",
-                        "name": "request",
+                        "description": "Role with permissions payload",
+                        "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleRequest"
+                            "$ref": "#/definitions/dto.RolePermissionRequest"
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Successful role creation response",
+                        "description": "Role created successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleResponse"
+                            "$ref": "#/definitions/dto.RolePermissionPayload"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload or missing permissions",
+                        "description": "Invalid request payload or failed to create role",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized (invalid or missing token)",
+                        "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/role-and-permissions/search": {
+        "/api/role-permission/data": {
             "get": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Retrieves a list of roles for the authenticated company. Supports optional keyword filtering.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
+                "description": "Retrieve all roles and their permissions for the authenticated user's company.",
                 "tags": [
-                    "Roles and Permissions"
+                    "Role And Permission"
                 ],
-                "summary": "Search Roles",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Search keyword for filtering roles (e.g. role name, description)",
-                        "name": "q",
-                        "in": "query"
-                    }
-                ],
+                "summary": "List all roles with permissions",
                 "responses": {
                     "200": {
-                        "description": "Successful response with list of roles",
+                        "description": "Roles retrieved successfully",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.RolePayload"
-                            }
+                            "$ref": "#/definitions/dto.DataRoleAndPermission"
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing token / company ID)",
+                    "400": {
+                        "description": "Invalid company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/role-and-permissions/{id}": {
-            "put": {
+        "/api/role-permission/data/permission": {
+            "get": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Updates a role's details and permissions for a specific company. User and company IDs are taken from the authentication context (JWT).",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
+                "description": "Retrieve all permissions grouped by category for the authenticated user's company.",
                 "tags": [
-                    "Roles and Permissions"
+                    "Role And Permission"
                 ],
-                "summary": "Update Role",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Role ID (UUID)",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Role update request data",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleRequest"
-                        }
-                    }
-                ],
+                "summary": "List all permissions grouped",
                 "responses": {
                     "200": {
-                        "description": "Successful role update response",
+                        "description": "Permissions grouped successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleResponse"
+                            "$ref": "#/definitions/dto.ResponsePermissionGroup"
                         }
                     },
                     "400": {
-                        "description": "Invalid request payload or role ID",
+                        "description": "Invalid company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing token)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
                         "description": "Internal server error",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
-            },
+            }
+        },
+        "/api/role-permission/delete/{role_id}": {
             "delete": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Deletes a specific role for a company. Company ID is taken from the authentication context (JWT).",
+                "description": "Delete a role and its associated permissions by role ID within the authenticated user's company.",
+                "tags": [
+                    "Role And Permission"
+                ],
+                "summary": "Delete a role with permissions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role ID (UUID)",
+                        "name": "role_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Role deleted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid role ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/role-permission/detail/{role_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve a role and its permissions by role ID within the authenticated user's company.",
+                "tags": [
+                    "Role And Permission"
+                ],
+                "summary": "Get details of a role with permissions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role ID (UUID)",
+                        "name": "role_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Role details retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.RolePermissionPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid role ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Role not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/role-permission/update/{role_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update role details and permissions for a specific role ID within the authenticated user's company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1505,49 +2713,624 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Roles and Permissions"
+                    "Role And Permission"
                 ],
-                "summary": "Delete Role",
+                "summary": "Update an existing role with permissions",
                 "parameters": [
                     {
                         "type": "string",
                         "description": "Role ID (UUID)",
-                        "name": "id",
+                        "name": "role_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Role update payload",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RolePermissionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Role updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.RolePermissionPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid role ID or request payload",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/create": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Create a new shift for the authenticated company",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift Management"
+                ],
+                "summary": "Create a new shift",
+                "parameters": [
+                    {
+                        "description": "Shift payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ShiftRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Shift created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ShiftPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or IDs",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create shift",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/data": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve all shifts for the authenticated company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift Management"
+                ],
+                "summary": "Get all shifts",
+                "responses": {
+                    "200": {
+                        "description": "List of shifts retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataShift"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch shifts",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/delete/{shift_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Delete a shift by ID for the authenticated company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift Management"
+                ],
+                "summary": "Delete a shift",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Shift ID",
+                        "name": "shift_id",
                         "in": "path",
                         "required": true
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Successful role deletion response",
+                        "description": "Shift deleted successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleResponse"
+                            "$ref": "#/definitions/dto.Success"
                         }
                     },
                     "400": {
-                        "description": "Invalid role ID",
+                        "description": "Invalid shift ID or company ID",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized (invalid or missing token)",
-                        "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error",
+                        "description": "Failed to delete shift",
                         "schema": {
-                            "$ref": "#/definitions/dto.RoleError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/verify-otp-forgot-password/{id}": {
+        "/api/shift/detail/{shift_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve detailed information about a specific shift by ID",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift Management"
+                ],
+                "summary": "Get shift detail",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Shift ID",
+                        "name": "shift_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shift retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ShiftPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID or shift ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Shift not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/update/{shift_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update an existing shift by ID",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift Management"
+                ],
+                "summary": "Update a shift",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Shift ID",
+                        "name": "shift_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Shift payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ShiftRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shift updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ShiftPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or IDs",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update shift",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/task/create/{work_plan_id}": {
             "post": {
-                "description": "Verifikasi kode OTP untuk reset password",
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Create a new work task under a specific work plan",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Create a new work task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Work Task payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkTaskRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Work task created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkTaskPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input or request payload",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create work task",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/task/data/{work_plan_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve all work tasks under a specific work plan",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Get all work tasks of a work plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of work tasks fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataWorkTask"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user ID, company ID, or work plan ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to retrieve work tasks",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/task/delete/{work_plan_id}/{task_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Delete an existing work task under a specific work plan",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Delete a work task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Task ID",
+                        "name": "task_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work task deleted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid work plan ID or task ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to delete work task",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/task/detail/{work_plan_id}/{task_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve a single work task under a specific work plan",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Get work task by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Task ID",
+                        "name": "task_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work task fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkTaskPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user ID, company ID, work plan ID, or task ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Work task not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/task/update/{work_plan_id}/{task_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update an existing work task under a specific work plan",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Update a work task",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Task ID",
+                        "name": "task_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Updated Work Task payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkTaskRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work task updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkTaskPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid input, work plan ID, or task ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update work task",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/verify-otp-forgot-password/{user_id}": {
+            "post": {
+                "description": "Verifies the OTP sent to the user's email for password reset",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authentication"
+                ],
+                "summary": "Verify OTP for forgot password",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Verify OTP Request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.VerifyOTPRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OTP verified successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.VerifyOTPPasswordResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request or user ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Invalid OTP",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/verify-otp/{user_id}": {
+            "post": {
+                "description": "Verify user account by validating the OTP code sent to their email or phone.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1560,54 +3343,15 @@ const docTemplate = `{
                 "summary": "Verify OTP",
                 "parameters": [
                     {
-                        "description": "User ID and OTP",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.VerifyOTPRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/dto.VerifyOTPPasswordResponse"
-                        }
+                        "type": "string",
+                        "description": "User ID (UUID)",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
                     },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ErrorPassword"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/verify-otp/{id}": {
-            "post": {
-                "description": "Verify the OTP sent to user's email and generate access token if valid",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "OTP"
-                ],
-                "summary": "Verify OTP for user login",
-                "parameters": [
                     {
                         "description": "Verify OTP Request",
-                        "name": "body",
+                        "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
@@ -1617,119 +3361,34 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "OTP verified successfully",
                         "schema": {
                             "$ref": "#/definitions/dto.VerifyOTPResponse"
                         }
                     },
                     "400": {
-                        "description": "Invalid request",
+                        "description": "Invalid user ID or request payload",
                         "schema": {
-                            "$ref": "#/definitions/dto.OTPError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "401": {
-                        "description": "Unauthorized / invalid OTP",
+                        "description": "Unauthorized, invalid or expired OTP",
                         "schema": {
-                            "$ref": "#/definitions/dto.OTPError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
             }
         },
-        "/api/work-leave": {
-            "post": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Employee submits a leave request (with reason, type, dates, files)",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Work Leave"
-                ],
-                "summary": "Create a new leave request",
-                "parameters": [
-                    {
-                        "description": "Leave Request Data",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestCreateDTO"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestResponseDTO"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestError"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/work-leave-data": {
-            "get": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "Admin/manager fetches all leave requests for their company",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Work Leave"
-                ],
-                "summary": "Get all leave requests for a company",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.LeaveRequestResponseDTO"
-                            }
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestError"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/work-leave/{id}/review": {
+        "/api/work-leave-management/approved/{work_leave_id}": {
             "put": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Manager approves or rejects a leave request",
+                "description": "Approve or reject a specific work leave request",
                 "consumes": [
                     "application/json"
                 ],
@@ -1737,44 +3396,497 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Work Leave"
+                    "Work Leave Management"
                 ],
-                "summary": "Review a leave request",
+                "summary": "Approve or reject a work leave",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Leave Request ID",
+                        "description": "Work Leave ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "Review Leave Request",
+                        "description": "Approve or reject payload",
                         "name": "request",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestReviewDTO"
+                            "$ref": "#/definitions/dto.ApproveWorkLeaveRequest"
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "Work leave approved or rejected successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestResponseDTO"
+                            "$ref": "#/definitions/dto.WorkLeavePayload"
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "Invalid user, company, or work leave ID / invalid request body",
                         "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestError"
+                            "$ref": "#/definitions/dto.Error"
                         }
                     },
-                    "401": {
-                        "description": "Unauthorized",
+                    "500": {
+                        "description": "Failed to approve or reject work leave",
                         "schema": {
-                            "$ref": "#/definitions/dto.LeaveRequestError"
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-leave-management/data": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve all work leave records for the authenticated company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Leave Management"
+                ],
+                "summary": "List all work leaves",
+                "responses": {
+                    "200": {
+                        "description": "Work leaves fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataWorkLeave"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company profile ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch work leaves",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-leave-management/detail/{work_leave_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve detailed information of a specific work leave by its ID for a company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Leave Management"
+                ],
+                "summary": "Get work leave detail",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Company ID",
+                        "name": "company_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Work Leave ID",
+                        "name": "work_leave_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work leave detail retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkLeavePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company or work leave ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to get work leave",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-leave/create": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Create a new work leave request for the authenticated employee",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Leave Management"
+                ],
+                "summary": "Create a work leave",
+                "parameters": [
+                    {
+                        "description": "Work leave request payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateWorkLeaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work leave created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkLeavePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, employee, or company ID / invalid request body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create work leave",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-leave/history/{employee_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve the work leave history of the authenticated employee",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Leave Management"
+                ],
+                "summary": "Get work leave history of an employee",
+                "responses": {
+                    "200": {
+                        "description": "Work leave history fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataWorkLeave"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, employee, or company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch work leave history",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-leave/leave-ticket/{employee_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve leave ticket summary (used vs max) for the authenticated employee",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Leave Management"
+                ],
+                "summary": "Get leave ticket summary",
+                "responses": {
+                    "200": {
+                        "description": "Leave ticket summary fetched successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.LeaveTicketSummary"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid employee or company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch leave tickets",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-plan/create": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Create a new work plan for the authenticated company and user",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Create a new work plan",
+                "parameters": [
+                    {
+                        "description": "Work plan payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkPlanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Work plan created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkPlanPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, company ID or request payload",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create work plan",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-plan/data": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve all work plans for the authenticated user and company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Get all work plans",
+                "responses": {
+                    "200": {
+                        "description": "Work plans retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.DataWorkPlan"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user or company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch work plans",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-plan/delete/{work_plan_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Delete a specific work plan by its ID for the authenticated company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Delete a work plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work plan deleted successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, company, or work plan ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to delete work plan",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-plan/detail/{work_plan_id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Retrieve a specific work plan by its ID for the authenticated user and company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Get work plan by ID",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work plan retrieved successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkPlanPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, company, or work plan ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch work plan",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-plan/update/{work_plan_id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Update a specific work plan by its ID for the authenticated company",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work Plan And Work Task"
+                ],
+                "summary": "Update an existing work plan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Work Plan ID",
+                        "name": "work_plan_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Updated work plan payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkPlanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work plan updated successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkPlanPayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, company, or work plan ID / invalid request body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update work plan",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
                         }
                     }
                 }
@@ -1782,29 +3894,149 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "dto.AttendanceDTO": {
+        "dto.ApplicantPayload": {
             "type": "object",
             "properties": {
-                "companyId": {
+                "address": {
                     "type": "string"
                 },
-                "createdAt": {
+                "appliedAt": {
                     "type": "string"
                 },
-                "date": {
+                "birthDate": {
                     "type": "string"
                 },
-                "deviceInfo": {
+                "birthPlace": {
                     "type": "string"
                 },
-                "distanceFromOffice": {
-                    "type": "number"
+                "certificateUrl": {
+                    "type": "string"
                 },
-                "employeeId": {
+                "companyProfileId": {
+                    "type": "string"
+                },
+                "cvFileUrl": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "fullName": {
+                    "type": "string"
+                },
+                "gender": {
                     "type": "string"
                 },
                 "id": {
                     "type": "string"
+                },
+                "jobVacancyId": {
+                    "type": "string"
+                },
+                "phoneNumber": {
+                    "type": "string"
+                },
+                "resume": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ApprovalApplicantRequest": {
+            "type": "object",
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ApproveWorkLeaveRequest": {
+            "type": "object",
+            "required": [
+                "status"
+            ],
+            "properties": {
+                "notes": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AssignShiftRequest": {
+            "type": "object",
+            "required": [
+                "employeeIDs",
+                "shiftId"
+            ],
+            "properties": {
+                "employeeIDs": {
+                    "description": "daftar ID karyawan",
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "shiftId": {
+                    "description": "ID shift yang akan diassign",
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AssignedEmployees": {
+            "type": "object",
+            "properties": {
+                "fullName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AttendancePayload": {
+            "type": "object",
+            "properties": {
+                "attendanceStatus": {
+                    "type": "string"
+                },
+                "checkInTime": {
+                    "description": "format: 15:04",
+                    "type": "string"
+                },
+                "checkOutTime": {
+                    "description": "format: 15:04",
+                    "type": "string"
+                },
+                "companyProfileId": {
+                    "type": "string"
+                },
+                "date": {
+                    "description": "format: 21 Januari 2006 15:04",
+                    "type": "string"
+                },
+                "employeeId": {
+                    "type": "string"
+                },
+                "employeeName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "ipAddress": {
+                    "type": "string"
+                },
+                "isAutoGenerated": {
+                    "type": "boolean"
                 },
                 "latitude": {
                     "type": "number"
@@ -1821,43 +4053,29 @@ const docTemplate = `{
                 "shiftName": {
                     "type": "string"
                 },
-                "status": {
-                    "description": "present, izin, sakit, dll",
+                "source": {
                     "type": "string"
                 },
                 "type": {
-                    "description": "checkin / checkout",
-                    "type": "string"
-                },
-                "updatedAt": {
+                    "description": "check_in / check_out / leave",
                     "type": "string"
                 }
             }
         },
-        "dto.AttendanceError": {
-            "type": "object",
-            "properties": {
-                "detail": {
-                    "type": "string"
-                },
-                "error": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.CheckInRequest": {
+        "dto.AttendanceRequest": {
             "type": "object",
             "required": [
-                "companyId"
+                "attendanceType",
+                "ipAddress",
+                "latitude",
+                "longitude"
             ],
             "properties": {
-                "companyId": {
+                "attendanceType": {
+                    "description": "check in / check out",
                     "type": "string"
                 },
-                "deviceInfo": {
-                    "type": "string"
-                },
-                "employeeId": {
+                "ipAddress": {
                     "type": "string"
                 },
                 "latitude": {
@@ -1866,65 +4084,56 @@ const docTemplate = `{
                 "longitude": {
                     "type": "number"
                 },
-                "notes": {
+                "note": {
                     "type": "string"
                 },
-                "shiftId": {
-                    "type": "string"
-                },
-                "timestamp": {
-                    "type": "string"
-                },
-                "userId": {
+                "source": {
                     "type": "string"
                 }
             }
         },
-        "dto.CheckOutRequest": {
+        "dto.CompanyInformationUpdate": {
             "type": "object",
             "required": [
-                "companyId"
+                "bussinessType",
+                "name"
             ],
             "properties": {
-                "companyId": {
+                "address": {
                     "type": "string"
                 },
-                "deviceInfo": {
+                "bussinessType": {
                     "type": "string"
                 },
-                "employeeId": {
+                "email": {
                     "type": "string"
                 },
-                "latitude": {
-                    "type": "number"
-                },
-                "longitude": {
-                    "type": "number"
-                },
-                "notes": {
+                "facebook": {
                     "type": "string"
                 },
-                "shiftId": {
+                "foundedYear": {
                     "type": "string"
                 },
-                "timestamp": {
+                "instagram": {
                     "type": "string"
                 },
-                "userId": {
+                "name": {
                     "type": "string"
-                }
-            }
-        },
-        "dto.CompanyError": {
-            "type": "object",
-            "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail error"
                 },
-                "error": {
-                    "type": "string",
-                    "example": "error"
+                "npwp": {
+                    "type": "string"
+                },
+                "regionCode": {
+                    "type": "string"
+                },
+                "telephone": {
+                    "type": "string"
+                },
+                "website": {
+                    "type": "string"
+                },
+                "youtube": {
+                    "type": "string"
                 }
             }
         },
@@ -1934,156 +4143,88 @@ const docTemplate = `{
                 "address": {
                     "type": "string"
                 },
-                "annualRevenue": {
-                    "type": "number"
-                },
-                "businessCategory": {
+                "bussinessType": {
                     "type": "string"
                 },
-                "businessPermit": {
+                "coverPicture": {
                     "type": "string"
                 },
-                "businessType": {
-                    "type": "string"
-                },
-                "communicationPreference": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "customerStatus": {
-                    "type": "string"
-                },
-                "dataOwner": {
-                    "type": "string"
-                },
-                "dataSource": {
-                    "type": "string"
-                },
-                "emailAddress": {
+                "email": {
                     "type": "string"
                 },
                 "employeeCount": {
                     "type": "integer"
                 },
+                "endDate": {
+                    "type": "string"
+                },
+                "facebook": {
+                    "type": "string"
+                },
+                "file": {
+                    "description": "File Document",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.FileDocumentData"
+                    }
+                },
                 "foundedYear": {
-                    "type": "integer"
+                    "description": "Company Information",
+                    "type": "string"
                 },
                 "id": {
                     "type": "string"
                 },
-                "industry": {
+                "idCompany": {
+                    "description": "Company Picture and basic",
+                    "type": "string"
+                },
+                "instagram": {
                     "type": "string"
                 },
                 "isActive": {
                     "type": "boolean"
                 },
-                "keywords": {
-                    "type": "string"
-                },
                 "name": {
-                    "type": "string"
-                },
-                "notes": {
                     "type": "string"
                 },
                 "npwp": {
                     "type": "string"
                 },
-                "officeLatitude": {
-                    "type": "number"
+                "ownerEmail": {
+                    "type": "string"
                 },
-                "officeLongitude": {
-                    "type": "number"
+                "ownerName": {
+                    "description": "Owner Information",
+                    "type": "string"
                 },
-                "phoneNumber": {
+                "ownerPhoneNumber": {
+                    "type": "string"
+                },
+                "ownerPosition": {
+                    "type": "string"
+                },
+                "packageName": {
                     "type": "string"
                 },
                 "picture": {
                     "type": "string"
                 },
-                "primaryContact": {
-                    "type": "string"
-                },
-                "radiusMeters": {
-                    "type": "integer"
-                },
                 "regionCode": {
                     "type": "string"
                 },
-                "shifts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.CompanyShiftResponse"
-                    }
+                "startDate": {
+                    "description": "Package dan Status",
+                    "type": "string"
                 },
-                "socialMedia": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "updatedAt": {
+                "telephone": {
                     "type": "string"
                 },
                 "website": {
                     "type": "string"
-                }
-            }
-        },
-        "dto.CompanyShiftRequest": {
-            "type": "object",
-            "properties": {
-                "endTime": {
-                    "type": "string",
-                    "example": "17:00"
                 },
-                "name": {
-                    "type": "string",
-                    "example": "Shift 1"
-                },
-                "startTime": {
-                    "description": "pakai string format HH:mm",
-                    "type": "string",
-                    "example": "08:00"
-                }
-            }
-        },
-        "dto.CompanyShiftResponse": {
-            "type": "object",
-            "properties": {
-                "createdAt": {
+                "youtube": {
                     "type": "string"
-                },
-                "endTime": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "startTime": {
-                    "description": "di-serialize ke format \"15:04\"",
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.CompleteProfileError": {
-            "type": "object",
-            "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail error"
-                },
-                "error": {
-                    "type": "string",
-                    "example": "error"
                 }
             }
         },
@@ -2094,9 +4235,25 @@ const docTemplate = `{
                     "type": "string",
                     "example": "PT. ABC"
                 },
+                "companyProfileId": {
+                    "type": "string",
+                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                },
                 "email": {
                     "type": "string",
                     "example": "jono@example.com"
+                },
+                "employeeCount": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "employeeId": {
+                    "type": "string",
+                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                },
+                "isActive": {
+                    "type": "boolean",
+                    "example": true
                 },
                 "name": {
                     "type": "string",
@@ -2113,6 +4270,10 @@ const docTemplate = `{
                 "role": {
                     "type": "string",
                     "example": "admin"
+                },
+                "trialEnd": {
+                    "type": "string",
+                    "example": "2023-01-01"
                 },
                 "userId": {
                     "type": "string",
@@ -2158,150 +4319,353 @@ const docTemplate = `{
                 }
             }
         },
-        "dto.CreateEmployeeRequest": {
+        "dto.CreateWorkLeaveRequest": {
             "type": "object",
             "required": [
-                "email",
-                "employeeIdCard",
-                "name",
-                "phoneNumber",
-                "roleId"
+                "endDate",
+                "leaveType",
+                "reason",
+                "startDate"
             ],
             "properties": {
-                "dateOfJoin": {
-                    "type": "string",
-                    "example": "2022-01-01T00:00:00Z"
+                "endDate": {
+                    "type": "string"
                 },
-                "email": {
-                    "type": "string",
-                    "example": "jono@example.com"
+                "leaveType": {
+                    "type": "string"
                 },
-                "employeeIdCard": {
-                    "type": "string",
-                    "minLength": 3,
-                    "example": "1234567890"
+                "reason": {
+                    "type": "string"
                 },
-                "name": {
-                    "type": "string",
-                    "example": "Jono"
-                },
-                "phoneNumber": {
-                    "type": "string",
-                    "example": "081234567890"
-                },
-                "roleId": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
-                },
-                "status": {
-                    "description": "default aktif",
-                    "type": "string",
-                    "example": "aktif"
+                "startDate": {
+                    "type": "string"
                 }
             }
         },
-        "dto.EmployeeError": {
+        "dto.DataApplicant": {
             "type": "object",
             "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail error"
+                "count": {
+                    "type": "integer"
                 },
-                "error": {
-                    "type": "string",
-                    "example": "error"
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ApplicantPayload"
+                    }
                 }
             }
         },
-        "dto.EmployeeListResponse": {
+        "dto.DataAttendance": {
             "type": "object",
             "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AttendancePayload"
+                    }
+                }
+            }
+        },
+        "dto.DataDepartment": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.DepartmentPayload"
+                    }
+                }
+            }
+        },
+        "dto.DataEmployee": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
                 "data": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/dto.EmployeePayload"
                     }
+                }
+            }
+        },
+        "dto.DataJobVacancy": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
                 },
-                "message": {
-                    "type": "string",
-                    "example": "success"
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.JobVacancyPayload"
+                    }
+                }
+            }
+        },
+        "dto.DataRoleAndPermission": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.RolePermissionPayload"
+                    }
+                }
+            }
+        },
+        "dto.DataShift": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.ShiftPayload"
+                    }
+                }
+            }
+        },
+        "dto.DataWorkLeave": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.WorkLeavePayload"
+                    }
+                }
+            }
+        },
+        "dto.DataWorkPlan": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.WorkPlanPayload"
+                    }
+                }
+            }
+        },
+        "dto.DataWorkTask": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.WorkTaskPayload"
+                    }
+                }
+            }
+        },
+        "dto.DepartmentList": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.DepartmentPayload": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.DepartmentRequest": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.EmployeeCreateRequest": {
+            "type": "object",
+            "required": [
+                "department",
+                "email",
+                "fullName",
+                "role"
+            ],
+            "properties": {
+                "department": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "employmentStatus": {
+                    "type": "string"
+                },
+                "fullName": {
+                    "type": "string"
+                },
+                "idCardNumber": {
+                    "type": "string"
+                },
+                "joinedDate": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
                 }
             }
         },
         "dto.EmployeePayload": {
             "type": "object",
             "properties": {
-                "createdAt": {
-                    "type": "string",
-                    "example": "2022-01-01T00:00:00Z"
+                "companyProfileId": {
+                    "type": "string"
                 },
-                "dateOfJoin": {
-                    "type": "string",
-                    "example": "2022-01-01T00:00:00Z"
+                "departmentId": {
+                    "type": "string"
+                },
+                "departmentName": {
+                    "type": "string"
                 },
                 "email": {
-                    "type": "string",
-                    "example": "jono@example.com"
+                    "type": "string"
                 },
-                "employeeIdCard": {
-                    "type": "string",
-                    "example": "1234567890"
+                "employmentStatus": {
+                    "type": "string"
+                },
+                "fullName": {
+                    "type": "string"
                 },
                 "id": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                    "type": "string"
                 },
-                "name": {
-                    "type": "string",
-                    "example": "Jono"
+                "idCardNumber": {
+                    "type": "string"
+                },
+                "isVerified": {
+                    "type": "boolean"
+                },
+                "joinedDate": {
+                    "type": "string"
+                },
+                "passwordDefault": {
+                    "type": "string"
                 },
                 "phoneNumber": {
-                    "type": "string",
-                    "example": "081234567890"
+                    "type": "string"
                 },
-                "position": {
-                    "type": "string",
-                    "example": "admin"
+                "picture": {
+                    "type": "string"
                 },
-                "role": {
-                    "$ref": "#/definitions/dto.RolePayloadMini"
+                "pkwttNumber": {
+                    "type": "string"
+                },
+                "roleId": {
+                    "type": "string"
+                },
+                "roleName": {
+                    "type": "string"
+                },
+                "shifts": {
+                    "$ref": "#/definitions/dto.ShiftDataPayload"
                 },
                 "status": {
-                    "type": "string",
-                    "example": "aktif"
-                },
-                "updatedAt": {
-                    "type": "string",
-                    "example": "2022-01-01T00:00:00Z"
+                    "type": "string"
                 },
                 "userId": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                    "type": "string"
                 }
             }
         },
-        "dto.EmployeeResponse": {
+        "dto.EmployeeUpdateRequest": {
             "type": "object",
             "properties": {
-                "data": {
-                    "$ref": "#/definitions/dto.EmployeePayload"
+                "department": {
+                    "type": "string"
                 },
-                "message": {
-                    "type": "string",
-                    "example": "success"
+                "email": {
+                    "type": "string"
+                },
+                "employmentStatus": {
+                    "type": "string"
+                },
+                "fullName": {
+                    "type": "string"
+                },
+                "idCardNumber": {
+                    "type": "string"
+                },
+                "isVerified": {
+                    "type": "boolean"
+                },
+                "joinedDate": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                },
+                "pkwttNumber": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
                 }
             }
         },
-        "dto.ErrorPassword": {
+        "dto.Error": {
             "type": "object",
             "properties": {
                 "detail": {
-                    "type": "string",
-                    "example": "Error detail"
+                    "type": "string"
                 },
-                "error": {
-                    "type": "string",
-                    "example": "Error"
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.FileDocumentData": {
+            "type": "object",
+            "properties": {
+                "file": {
+                    "type": "string"
+                },
+                "fileName": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
                 }
             }
         },
@@ -2323,184 +4687,65 @@ const docTemplate = `{
                 "message": {
                     "type": "string",
                     "example": "OTP has been sent to your email"
-                }
-            }
-        },
-        "dto.LeaveRequestCreateDTO": {
-            "type": "object",
-            "required": [
-                "companyId",
-                "employeeId",
-                "endDate",
-                "leaveType",
-                "reason",
-                "startDate"
-            ],
-            "properties": {
-                "companyId": {
-                    "type": "string"
                 },
-                "employeeId": {
-                    "type": "string"
-                },
-                "endDate": {
-                    "type": "string"
-                },
-                "files": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.LeaveRequestFileDTO"
-                    }
-                },
-                "leaveType": {
+                "userId": {
                     "type": "string",
-                    "enum": [
-                        "annual",
-                        "sick",
-                        "unpaid"
-                    ]
-                },
-                "reason": {
-                    "type": "string"
-                },
-                "startDate": {
-                    "type": "string"
+                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
                 }
             }
         },
-        "dto.LeaveRequestError": {
+        "dto.JobVacancyPayload": {
             "type": "object",
             "properties": {
-                "detail": {
+                "closedDate": {
                     "type": "string"
                 },
-                "error": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.LeaveRequestFileDTO": {
-            "type": "object",
-            "properties": {
-                "filename": {
+                "companyName": {
                     "type": "string"
                 },
-                "size": {
-                    "type": "integer"
-                },
-                "url": {
+                "description": {
                     "type": "string"
-                }
-            }
-        },
-        "dto.LeaveRequestResponseDTO": {
-            "type": "object",
-            "properties": {
-                "companyId": {
-                    "type": "string"
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "employeeId": {
-                    "type": "string"
-                },
-                "endDate": {
-                    "type": "string"
-                },
-                "files": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.LeaveRequestFileDTO"
-                    }
                 },
                 "id": {
                     "type": "string"
                 },
-                "leaveTicketId": {
+                "jobType": {
                     "type": "string"
                 },
+                "location": {
+                    "type": "string"
+                },
+                "picture": {
+                    "type": "string"
+                },
+                "position": {
+                    "type": "string"
+                },
+                "publishedDate": {
+                    "type": "string"
+                },
+                "qualifications": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "dto.LeaveTicketSummary": {
+            "type": "object",
+            "properties": {
                 "leaveType": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
-                "reason": {
-                    "type": "string"
-                },
-                "rejectReason": {
-                    "type": "string"
-                },
-                "reviewedAt": {
-                    "type": "string"
-                },
-                "reviewedBy": {
-                    "type": "string"
-                },
-                "startDate": {
-                    "type": "string"
-                },
-                "status": {
-                    "type": "string"
-                },
-                "ticketUsed": {
+                "maxQuantity": {
                     "type": "integer"
                 },
-                "totalDays": {
+                "used": {
                     "type": "integer"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.LeaveRequestReviewDTO": {
-            "type": "object",
-            "required": [
-                "reviewedBy",
-                "status"
-            ],
-            "properties": {
-                "rejectReason": {
-                    "type": "string"
-                },
-                "reviewedBy": {
-                    "type": "string"
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "approved",
-                        "rejected"
-                    ]
-                }
-            }
-        },
-        "dto.LoginError": {
-            "type": "object",
-            "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail"
-                },
-                "error": {
-                    "type": "string",
-                    "example": "error"
-                }
-            }
-        },
-        "dto.LoginRequest": {
-            "type": "object",
-            "required": [
-                "email",
-                "password"
-            ],
-            "properties": {
-                "email": {
-                    "type": "string",
-                    "example": "jono@example.com"
-                },
-                "password": {
-                    "type": "string",
-                    "example": "password"
                 }
             }
         },
@@ -2521,80 +4766,45 @@ const docTemplate = `{
                 }
             }
         },
-        "dto.LogoutError": {
-            "type": "object",
-            "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail"
-                },
-                "error": {
-                    "type": "string",
-                    "example": "error"
-                }
-            }
-        },
-        "dto.LogoutResponse": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "type": "string",
-                    "example": "success"
-                }
-            }
-        },
-        "dto.OAuthLoginError": {
-            "type": "object",
-            "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail"
-                },
-                "error": {
-                    "type": "string",
-                    "example": "error"
-                }
-            }
-        },
         "dto.OAuthLoginRequest": {
             "type": "object",
             "required": [
-                "idToken"
+                "token"
             ],
             "properties": {
-                "idToken": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                "token": {
+                    "type": "string"
                 }
             }
         },
-        "dto.OAuthLoginResponse": {
+        "dto.OwnerInformationUpdate": {
             "type": "object",
             "properties": {
-                "data": {
-                    "$ref": "#/definitions/dto.UserPayload"
+                "ownerEmail": {
+                    "type": "string"
                 },
-                "isNew": {
-                    "type": "boolean"
+                "ownerName": {
+                    "type": "string"
                 },
-                "needsProfile": {
-                    "type": "boolean"
+                "ownerPhoneNumber": {
+                    "type": "string"
                 },
-                "requiresOTP": {
-                    "type": "boolean"
+                "ownerPosition": {
+                    "type": "string"
                 }
             }
         },
-        "dto.OTPError": {
+        "dto.PermissionGroup": {
             "type": "object",
             "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "error detail"
+                "groupName": {
+                    "type": "string"
                 },
-                "error": {
-                    "type": "string",
-                    "example": "failed to send otp"
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.Permission"
+                    }
                 }
             }
         },
@@ -2602,41 +4812,25 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "action": {
-                    "type": "string",
-                    "example": "read"
+                    "type": "string"
                 },
                 "id": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                    "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "example": "Admin"
+                    "type": "string"
                 },
                 "resource": {
-                    "type": "string",
-                    "example": "users"
+                    "type": "string"
                 }
             }
         },
-        "dto.PermissionPayload": {
+        "dto.ResendOTPResponse": {
             "type": "object",
             "properties": {
-                "action": {
+                "message": {
                     "type": "string",
-                    "example": "read"
-                },
-                "id": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
-                },
-                "name": {
-                    "type": "string",
-                    "example": "Admin"
-                },
-                "resource": {
-                    "type": "string",
-                    "example": "users"
+                    "example": "OTP resent successfully"
                 }
             }
         },
@@ -2666,33 +4860,31 @@ const docTemplate = `{
                 }
             }
         },
-        "dto.RoleError": {
+        "dto.ResponsePermissionGroup": {
             "type": "object",
             "properties": {
-                "detail": {
-                    "type": "string",
-                    "example": "detail"
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.PermissionGroup"
+                    }
                 },
-                "error": {
-                    "type": "string",
-                    "example": "error"
+                "message": {
+                    "type": "string"
                 }
             }
         },
-        "dto.RolePayload": {
+        "dto.RolePermissionPayload": {
             "type": "object",
             "properties": {
                 "description": {
-                    "type": "string",
-                    "example": "Admin role"
+                    "type": "string"
                 },
                 "id": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
+                    "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "example": "Admin"
+                    "type": "string"
                 },
                 "permissions": {
                     "type": "array",
@@ -2702,231 +4894,139 @@ const docTemplate = `{
                 }
             }
         },
-        "dto.RolePayloadMini": {
+        "dto.RolePermissionRequest": {
             "type": "object",
-            "properties": {
-                "id": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
-                },
-                "name": {
-                    "type": "string",
-                    "example": "HRD"
-                }
-            }
-        },
-        "dto.RoleRequest": {
-            "type": "object",
-            "required": [
-                "description",
-                "name",
-                "permissionIds"
-            ],
             "properties": {
                 "description": {
-                    "type": "string",
-                    "example": "Admin role"
+                    "type": "string"
                 },
                 "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "example": "Admin"
+                    "type": "string"
                 },
-                "permissionIds": {
+                "permissionsIDs": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    },
-                    "example": [
-                        "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
-                    ]
+                    }
                 }
             }
         },
-        "dto.RoleResponse": {
+        "dto.ShiftDataPayload": {
             "type": "object",
             "properties": {
-                "data": {
-                    "$ref": "#/definitions/dto.RolePayload"
+                "endTime": {
+                    "type": "string"
                 },
-                "message": {
-                    "type": "string",
-                    "example": "success"
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "startTime": {
+                    "type": "string"
                 }
             }
         },
-        "dto.SendOTPResponse": {
+        "dto.ShiftPayload": {
             "type": "object",
             "properties": {
-                "message": {
-                    "type": "string",
-                    "example": "OTP resent successfully"
-                }
-            }
-        },
-        "dto.UpdateCompanyLocationRequest": {
-            "type": "object",
-            "properties": {
-                "address": {
-                    "type": "string",
-                    "example": "Jl. Sudirman No. 10, Jakarta"
+                "allowedNetworks": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
-                "officeLatitude": {
-                    "type": "number",
-                    "example": -6.2
+                "dayOfWeek": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
-                "officeLongitude": {
-                    "type": "number",
-                    "example": 106.816666
-                },
-                "radiusMeters": {
-                    "type": "integer",
-                    "example": 100
-                }
-            }
-        },
-        "dto.UpdateCompanyLocationResponse": {
-            "type": "object",
-            "properties": {
-                "address": {
+                "endTime": {
                     "type": "string"
                 },
-                "companyId": {
+                "id": {
                     "type": "string"
                 },
-                "officeLatitude": {
-                    "type": "number"
-                },
-                "officeLongitude": {
-                    "type": "number"
-                },
-                "radiusMeters": {
-                    "type": "integer"
-                }
-            }
-        },
-        "dto.UpdateCompanyProfileRequest": {
-            "type": "object",
-            "properties": {
-                "annualRevenue": {
-                    "type": "number"
-                },
-                "businessCategory": {
-                    "type": "string"
-                },
-                "businessPermit": {
-                    "type": "string"
-                },
-                "businessType": {
-                    "type": "string"
-                },
-                "communicationPreference": {
-                    "type": "string"
-                },
-                "customerStatus": {
-                    "type": "string"
-                },
-                "dataOwner": {
-                    "type": "string"
-                },
-                "dataSource": {
-                    "type": "string"
-                },
-                "emailAddress": {
-                    "type": "string"
-                },
-                "employeeCount": {
-                    "type": "integer"
-                },
-                "foundedYear": {
-                    "type": "integer"
-                },
-                "industry": {
-                    "type": "string"
-                },
-                "isActive": {
+                "isNightShift": {
                     "type": "boolean"
                 },
-                "keywords": {
+                "maxLateMinutes": {
+                    "type": "integer"
+                },
+                "officeLatitude": {
+                    "type": "number"
+                },
+                "officeLongitude": {
+                    "type": "number"
+                },
+                "radiusMeters": {
+                    "type": "integer"
+                },
+                "shiftName": {
                     "type": "string"
                 },
-                "name": {
+                "startTime": {
                     "type": "string"
-                },
-                "notes": {
-                    "type": "string"
-                },
-                "npwp": {
-                    "type": "string"
-                },
-                "phoneNumber": {
-                    "type": "string"
-                },
-                "picture": {
-                    "type": "string"
-                },
-                "primaryContact": {
-                    "type": "string"
-                },
-                "regionCode": {
-                    "type": "string"
-                },
-                "shifts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.CompanyShiftRequest"
-                    }
-                },
-                "socialMedia": {
+                }
+            }
+        },
+        "dto.ShiftRequest": {
+            "type": "object",
+            "required": [
+                "dayOfWeek",
+                "endTime",
+                "shiftName",
+                "startTime"
+            ],
+            "properties": {
+                "allowedNetworks": {
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
                 },
-                "website": {
+                "dayOfWeek": {
+                    "description": "[1,2,3,4,5]",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "endTime": {
+                    "description": "format \"HH:mm\"` + "`" + `",
+                    "type": "string"
+                },
+                "isNightShift": {
+                    "type": "boolean"
+                },
+                "maxLateMinutes": {
+                    "type": "integer"
+                },
+                "officeLatitude": {
+                    "type": "number"
+                },
+                "officeLongitude": {
+                    "type": "number"
+                },
+                "radiusMeters": {
+                    "type": "integer"
+                },
+                "shiftName": {
+                    "type": "string"
+                },
+                "startTime": {
+                    "description": "format \"HH:mm\"",
                     "type": "string"
                 }
             }
         },
-        "dto.UpdateEmployeeRequest": {
+        "dto.Success": {
             "type": "object",
-            "required": [
-                "email",
-                "employeeIdCard",
-                "name",
-                "phoneNumber",
-                "roleId",
-                "status"
-            ],
             "properties": {
-                "dateOfJoin": {
-                    "type": "string",
-                    "example": "2022-10-01T00:00:00Z"
-                },
-                "email": {
-                    "type": "string",
-                    "example": "joni@example.com"
-                },
-                "employeeIdCard": {
-                    "type": "string",
-                    "example": "1234567890"
-                },
-                "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "example": "Joni"
-                },
-                "phoneNumber": {
-                    "type": "string",
-                    "example": "081234567890"
-                },
-                "roleId": {
-                    "type": "string",
-                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
-                },
-                "status": {
-                    "type": "string",
-                    "example": "aktif"
+                "message": {
+                    "type": "string"
                 }
             }
         },
@@ -2940,6 +5040,10 @@ const docTemplate = `{
                 "email": {
                     "type": "string",
                     "example": "jono@example.com"
+                },
+                "employeeId": {
+                    "type": "string",
+                    "example": "1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"
                 },
                 "isVerified": {
                     "type": "boolean"
@@ -2995,6 +5099,9 @@ const docTemplate = `{
                 "email": {
                     "type": "string"
                 },
+                "name": {
+                    "type": "string"
+                },
                 "needsProfile": {
                     "type": "boolean"
                 },
@@ -3005,6 +5112,217 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "dto.WorkLeavePayload": {
+            "type": "object",
+            "properties": {
+                "approvedByName": {
+                    "type": "string"
+                },
+                "companyProfileId": {
+                    "type": "string"
+                },
+                "employeeId": {
+                    "type": "string"
+                },
+                "employeeName": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isAutoGenerated": {
+                    "type": "boolean"
+                },
+                "leaveType": {
+                    "type": "string"
+                },
+                "maxQuantity": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "totalDay": {
+                    "type": "integer"
+                },
+                "used": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.WorkPlanPayload": {
+            "type": "object",
+            "properties": {
+                "createdBy": {
+                    "type": "string"
+                },
+                "department": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.DepartmentList"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.WorkPlanRequest": {
+            "type": "object",
+            "required": [
+                "description",
+                "endDate",
+                "name",
+                "startDate",
+                "status"
+            ],
+            "properties": {
+                "department": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.WorkTaskPayload": {
+            "type": "object",
+            "properties": {
+                "assignedTo": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AssignedEmployees"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "priority": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "workPlanId": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.WorkTaskRequest": {
+            "type": "object",
+            "properties": {
+                "assignedTo": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "priority": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.Permission": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string"
+                },
+                "companyProfileID": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "resource": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
         }
     }
 }`
@@ -3012,7 +5330,7 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "192.168.100.17:9090",
+	Host:             "",
 	BasePath:         "/api",
 	Schemes:          []string{"http"},
 	Title:            "HCMOSI Backend API",

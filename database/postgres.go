@@ -1,11 +1,13 @@
 package database
 
 import (
+	"bufio"
 	"fmt"
-	"hcmosi-backend/config"
-	"hcmosi-backend/internal/models"
+	"humadify/config"
+	"humadify/internal/models"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -48,22 +50,113 @@ func ConnectPostgres() {
 	DB = db
 	fmt.Println("✅ Postgres initialized successfully")
 
+	log.Println("🧹 Cleaning up orphaned data in role_permissions before migration...")
+	db.Exec(`
+		DELETE FROM role_permissions
+		WHERE role_id NOT IN (SELECT id FROM roles)
+		   OR permission_id NOT IN (SELECT id FROM permissions);
+	`)
+
+	log.Println("🧹 Cleaning up orphaned data in work_plan_departments before migration...")
+	db.Exec(`
+		DELETE FROM work_plan_departments
+		WHERE work_plan_id NOT IN (SELECT id FROM work_plans);
+	`)
+
+	if db.Migrator().HasTable("role_permissions") {
+		log.Println("⚠️ Dropping existing role_permissions table (old structure)...")
+		if err := db.Migrator().DropTable("role_permissions"); err != nil {
+			log.Printf("[WARN] Failed to drop role_permissions: %v", err)
+		}
+	}
+
 	if err := DB.AutoMigrate(
-		&models.Users{},
-		&models.Company{},
-		&models.CompanyShift{},
+		// --- Base tables ---
+		&models.User{},
+		&models.CompanyProfile{},
+		&models.File{},
+		&models.Package{},
+
+		// --- Company-related & role-based tables ---
 		&models.Role{},
-		&models.Permissions{},
-		&models.RolePermission{},
+		&models.Permission{},
+		&models.CompanyPackageHistory{},
+
+		// --- Organization structure ---
+		&models.Department{},
+		&models.JobVacancy{},
+		&models.Applicant{},
+
+		// --- Shift and Employee tables ---
+		&models.Shift{},
 		&models.Employee{},
-		&models.Notification{},
+		&models.EmployeeShift{},
+
+		// --- Operational / transactional tables ---
+		&models.WorkPlan{},
+		&models.WorkTask{},
 		&models.LeaveTicket{},
-		&models.LeaveRequest{},
+		&models.WorkLeave{},
 		&models.Attendance{},
-		&models.Logs{},
+		&models.LogAction{},
+
+		// --- Casbin / auth policies ---
 		&models.CasbinRule{},
 	); err != nil {
 		log.Fatalf("failed to migrate database: %v", err)
 	}
 
+	fmt.Println("✅ Database migrated successfully")
+}
+
+func DropAllTables(db *gorm.DB) error {
+	reader := bufio.NewReader(os.Stdin)
+	fmt.Print("Apakah Anda yakin ingin menghapus semua tabel? (Y/N): ")
+
+	input, err := reader.ReadString('\n')
+	if err != nil {
+		return fmt.Errorf("failed to read input: %w", err)
+	}
+
+	input = strings.TrimSpace(input)
+
+	if input != "Y" && input != "y" {
+		fmt.Println("❌ Operasi dibatalkan. Semua tabel tetap aman.")
+		return nil
+	}
+
+	tableNames := []string{
+		"users",
+		"company_profiles",
+		"files",
+		"packages",
+		"roles",
+		"permissions",
+		"company_package_histories",
+		"departments",
+		"job_vacancies",
+		"applicants",
+		"shifts",
+		"employees",
+		"employee_shifts",
+		"work_plans",
+		"work_tasks",
+		"leave_tickets",
+		"work_leaves",
+		"attendances",
+		"log_actions",
+		"casbin_rules",
+	}
+
+	fmt.Println("⚠️ Menghapus semua tabel...")
+
+	for _, t := range tableNames {
+		sql := fmt.Sprintf("DROP TABLE IF EXISTS %s CASCADE;", t)
+		if err := db.Exec(sql).Error; err != nil {
+			return fmt.Errorf("failed to drop table %s: %w", t, err)
+		}
+	}
+
+	fmt.Println("✅ Semua tabel berhasil dihapus")
+	return nil
 }
