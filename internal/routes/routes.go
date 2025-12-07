@@ -28,9 +28,9 @@ func SetupRouter(db *gorm.DB, enforcer *casbin.Enforcer) *gin.Engine {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"http://localhost:5173", "http://192.168.100.17:8080", "http://192.168.100.102:5173"},
+		AllowOrigins:     []string{"*"},
 		AllowMethods:     []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "ngrok-skip-browser-warning"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
@@ -50,7 +50,7 @@ func SetupRouter(db *gorm.DB, enforcer *casbin.Enforcer) *gin.Engine {
 	api := r.Group("/api")
 
 	LandingPageRoutes(api)
-	AuthenticationRoutes(api, enforcer)
+	AuthenticationRoutes(api, enforcer, db)
 	DepartmentRoutes(api, enforcer, db)
 	RoleAndPermissionRoutes(api, enforcer, db)
 	ShiftRoutes(api, enforcer, db)

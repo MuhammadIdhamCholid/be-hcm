@@ -11,6 +11,7 @@ import (
 )
 
 func RoleAndPermissionRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) {
+
 	roleAndPermissionService := services.NewRoleAndPermissionService(db, enforcer)
 	roleAndPermissionHandler := handlers.NewRoleAndPermissionHandler(roleAndPermissionService)
 

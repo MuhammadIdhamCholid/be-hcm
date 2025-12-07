@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"log"
 	"mime/multipart"
-	"strconv"
 	"strings"
 	"time"
 
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
 	"humadify/internal/utils"
@@ -19,25 +19,21 @@ import (
 	"github.com/casbin/casbin/v2"
 	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/language"
 	"gorm.io/gorm"
 )
 
 type EmployeeManagementServiceInterface interface {
-	LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error
-	CreateEmployee(userID, employeeID, companyProfileID uuid.UUID, req dto.EmployeeCreateRequest, ipAddress string) (*dto.EmployeePayload, error)
-	UpdateEmployee(userID, employeeID, companyProfileID uuid.UUID, req dto.EmployeeUpdateRequest, ipAddress string) (*dto.EmployeePayload, error)
+	CreateEmployee(userID, companyProfileID uuid.UUID, req dto.EmployeeRequest, ipAddress string) (*dto.EmployeePayload, error)
+	UpdateEmployee(userID, employeeID, companyProfileID uuid.UUID, req dto.EmployeeRequest, ipAddress string) (*dto.EmployeePayload, error)
 	DeleteEmployee(userID, employeeID, companyProfileID uuid.UUID, ipAddress string) error
 
 	DataEmployee(ctx context.Context, userID, companyProfileID uuid.UUID) (*dto.DataEmployee, error)
-	DetailEmployee(ctx context.Context, employeeID, companyProfileID uuid.UUID) (*dto.EmployeePayload, error)
+	DetailEmployee(ctx context.Context, userID, companyProfileID uuid.UUID) (*dto.EmployeeDetailResponse, error)
 
-	AssignShiftToEmployees(userID, employeeID, companyProfileID uuid.UUID, req dto.AssignShiftRequest, ipAddress string) ([]*dto.EmployeePayload, error)
-	GenerateEmployeeTemplate(userID, employeeID, companyProfileID uuid.UUID, ipAddress string) (*bytes.Buffer, error)
-	ImportEmployees(userID, employeeID, companyProfileID uuid.UUID, ipAddress string, file multipart.File) ([]dto.EmployeePayload, error)
-	ExportEmployees(companyProfileID uuid.UUID) (*bytes.Buffer, error)
-	SearchEmployees(userID, employeeID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error)
+	GenerateEmployeeTemplate(userID, companyProfileID uuid.UUID, ipAddress string) (*bytes.Buffer, error)
+	ImportEmployees(userID, companyProfileID uuid.UUID, ipAddress string, file multipart.File) ([]dto.EmployeePayload, error)
+	ExportEmployees(ctx context.Context, companyProfileID uuid.UUID) (*bytes.Buffer, error)
+	SearchEmployees(userID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error)
 }
 
 type EmployeeManagementService struct {
@@ -45,66 +41,30 @@ type EmployeeManagementService struct {
 	Enforcer *casbin.Enforcer
 }
 
-func NewEmployeeManagementService(db *gorm.DB, enforcer *casbin.Enforcer) EmployeeManagementServiceInterface {
+func NewEmployeeManagementService(
+	db *gorm.DB,
+	enforcer *casbin.Enforcer,
+) EmployeeManagementServiceInterface {
 	return &EmployeeManagementService{
 		DB:       db,
 		Enforcer: enforcer,
 	}
 }
 
-func (s *EmployeeManagementService) LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error {
-	var employee models.Employee
-	var employeeName string
-
-	if err := tx.First(&employee, "user_id = ?", userID).Error; err == nil {
-		employeeName = employee.FullName
-	} else {
-		employeeName = "New User"
-	}
-
-	logEntry := models.LogAction{
-		ID:               uuid.New(),
-		UserID:           &userID,
-		CompanyProfileID: &companyProfileID,
-		Action:           fmt.Sprintf("%s by %s", action, employeeName),
-		IPAddress:        ipAddress,
-		DateTime:         time.Now(),
-	}
-
-	if err := tx.Create(&logEntry).Error; err != nil {
-		return fmt.Errorf("failed to create log entry: %w", err)
-	}
-
-	return nil
-}
-
-func toTitleCase(s string) string {
-	return cases.Title(language.Indonesian).String(strings.ToLower(strings.TrimSpace(s)))
-}
-
-func safeFormatDate(t *time.Time) string {
-	if t == nil {
-		return ""
-	}
-	return t.Format("31 January 2006")
-}
-
-func (s *EmployeeManagementService) CreateEmployee(userID, employeeID, companyProfileID uuid.UUID, req dto.EmployeeCreateRequest, ipAddress string) (*dto.EmployeePayload, error) {
+func (s *EmployeeManagementService) CreateEmployee(userID, companyProfileID uuid.UUID, req dto.EmployeeRequest, ipAddress string) (*dto.EmployeePayload, error) {
 	var (
-		user          models.User
-		role          models.Role
-		department    models.Department
-		employee      models.Employee
-		ticket        models.LeaveTicket
 		emailToSend   string
 		emailBody     string
 		needSendEmail bool
+		resp          *dto.EmployeePayload
 	)
 
-	req.FullName = toTitleCase(req.FullName)
-	req.Department = toTitleCase(req.Department)
-	req.Role = toTitleCase(req.Role)
-	req.EmploymentStatus = toTitleCase(req.EmploymentStatus)
+	ctx := context.Background()
+
+	req.FullName = helpers.ToTitleCase(req.FullName)
+	if req.EmploymentStatus != "" {
+		req.EmploymentStatus = helpers.ToTitleCase(req.EmploymentStatus)
+	}
 
 	if strings.TrimSpace(req.FullName) == "" {
 		return nil, fmt.Errorf("full name is required")
@@ -112,131 +72,120 @@ func (s *EmployeeManagementService) CreateEmployee(userID, employeeID, companyPr
 	if strings.TrimSpace(req.Email) == "" {
 		return nil, fmt.Errorf("email is required")
 	}
-	if strings.TrimSpace(req.Department) == "" {
-		return nil, fmt.Errorf("department is required")
+	if strings.TrimSpace(req.DepartmentID) == "" {
+		return nil, fmt.Errorf("departmentId is required")
 	}
-	if strings.TrimSpace(req.Role) == "" {
-		return nil, fmt.Errorf("role is required")
+	if strings.TrimSpace(req.RoleID) == "" {
+		return nil, fmt.Errorf("roleId is required")
 	}
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("LOWER(name) = LOWER(?) AND company_profile_id = ?", req.Role, companyProfileID).
-			First(&role).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("role '%s' not found", req.Role)
-			}
-			return fmt.Errorf("failed to query role: %w", err)
+		// FETCH COMPANY
+		var companyProfile models.CompanyProfile
+		if err := tx.WithContext(ctx).First(&companyProfile, "id = ?", companyProfileID).Error; err != nil {
+			return fmt.Errorf("company profile not found: %w", err)
 		}
 
-		if err := tx.Where("LOWER(name) = LOWER(?) AND company_profile_id = ?", req.Department, companyProfileID).
-			First(&department).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("department '%s' not found", req.Department)
-			}
-			return fmt.Errorf("failed to query department: %w", err)
+		// FETCH ROLE
+		roleID, err := uuid.Parse(req.RoleID)
+		if err != nil {
+			return fmt.Errorf("invalid roleId")
+		}
+		var role models.Role
+		if err := tx.WithContext(ctx).First(&role, "id = ?", roleID).Error; err != nil {
+			return fmt.Errorf("role not found: %w", err)
 		}
 
-		if err := tx.Where("email = ?", req.Email).First(&user).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				defaultPassword := "passwordhcmosi"
+		// FETCH DEPARTMENT
+		deptID, err := uuid.Parse(req.DepartmentID)
+		if err != nil {
+			return fmt.Errorf("invalid departmentId")
+		}
+		var department models.Department
+		if err := tx.WithContext(ctx).First(&department, "id = ?", deptID).Error; err != nil {
+			return fmt.Errorf("department not found: %w", err)
+		}
 
-				attrs := map[string]interface{}{
-					"role":    role.Name,
-					"role_id": role.ID.String(),
-				}
-				attrsJSON, _ := json.Marshal(attrs)
-
-				user = models.User{
-					ID:               uuid.New(),
-					Email:            req.Email,
-					Password:         defaultPassword,
-					PasswordDefault:  defaultPassword,
-					IsVerified:       true,
-					NeedsProfile:     false,
-					Attributes:       attrsJSON,
-					CompanyProfileID: &companyProfileID,
-					CreatedAt:        time.Now(),
-					UpdatedAt:        time.Now(),
-				}
-
-				if err := tx.Create(&user).Error; err != nil {
-					return fmt.Errorf("failed to create user: %w", err)
-				}
-
-				emailToSend = req.Email
-				emailBody = utils.GenerateEmployeeEmail(req.FullName, req.Email, defaultPassword)
-				needSendEmail = true
-			} else {
-				return fmt.Errorf("failed to query user: %w", err)
-			}
-		} else {
+		// CEK EMAIL EXISTING USER
+		var existingUser models.User
+		if err := tx.WithContext(ctx).Where("email = ?", req.Email).First(&existingUser).Error; err == nil {
 			return fmt.Errorf("user with email %s already exists", req.Email)
+		} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("failed to query user: %w", err)
 		}
 
+		// CREATE USER
+		defaultPassword := "passwordhcmosi"
+		user := &models.User{
+			ID:               uuid.New(),
+			Email:            req.Email,
+			Password:         defaultPassword,
+			PasswordDefault:  defaultPassword,
+			IsVerified:       true,
+			NeedsProfile:     false,
+			CompanyProfileID: &companyProfileID,
+			CreatedAt:        time.Now(),
+		}
+		if err := tx.WithContext(ctx).Create(user).Error; err != nil {
+			return fmt.Errorf("failed to create user: %w", err)
+		}
+
+		emailToSend = req.Email
+		emailBody = utils.GenerateEmployeeEmail(req.FullName, req.Email, defaultPassword)
+		needSendEmail = true
+
+		// CREATE EMPLOYEE
 		var joinedDate *time.Time
-		if req.JoinedDate != "" {
-			if parsed, err := time.Parse("2006-01-02", req.JoinedDate); err == nil {
-				joinedDate = &parsed
-			}
+		if !req.JoinedDate.IsZero() {
+			joinedDate = &req.JoinedDate
 		}
-
-		employee = models.Employee{
+		employee := &models.Employee{
 			ID:               uuid.New(),
 			UserID:           user.ID,
 			CompanyProfileID: companyProfileID,
 			IDCardNumber:     req.IDCardNumber,
 			FullName:         req.FullName,
-			DepartmentID:     &department.ID,
+			DepartmentID:     &deptID,
 			RoleID:           role.ID,
 			EmploymentStatus: req.EmploymentStatus,
 			JoinedDate:       joinedDate,
-			Status:           "active",
+			Status:           "Active",
 			CreatedAt:        time.Now(),
-			UpdatedAt:        time.Now(),
 		}
-
-		if err := tx.Create(&employee).Error; err != nil {
+		if err := tx.WithContext(ctx).Create(employee).Error; err != nil {
 			return fmt.Errorf("failed to create employee: %w", err)
 		}
 
-		leaveTypes := []string{"annual", "sick", "give-birth", "grief", "marriage"}
-		for _, leaveType := range leaveTypes {
-			ticket = models.LeaveTicket{
-				ID:               uuid.New(),
-				CompanyProfileID: companyProfileID,
-				EmployeeID:       employee.ID,
-				LeaveType:        leaveType,
-				Year:             time.Now().Year(),
-				MaxQuantity:      5,
-				Used:             0,
-				CreatedAt:        time.Now(),
-				UpdatedAt:        time.Now(),
-			}
-			if err := tx.Create(&ticket).Error; err != nil {
-				return fmt.Errorf("failed to create default leave ticket (%s): %w", leaveType, err)
-			}
+		joined := ""
+		if employee.JoinedDate != nil {
+			joined = helpers.DateFormat(*employee.JoinedDate)
 		}
 
-		action := fmt.Sprintf("Created new employee '%s'", req.FullName)
-		if err := s.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
-			return fmt.Errorf("failed to log action: %w", err)
+		resp = &dto.EmployeePayload{
+			ID:               employee.ID.String(),
+			CompanyName:      companyProfile.Name,
+			Email:            user.Email,
+			PasswordDefault:  user.PasswordDefault,
+			IsVerified:       user.IsVerified,
+			IDCardNumber:     helpers.SafeStringPtr(employee.IDCardNumber),
+			FullName:         employee.FullName,
+			DepartmentName:   department.Name,
+			RoleName:         role.Name,
+			EmploymentStatus: employee.EmploymentStatus,
+			JoinedDate:       joined,
+			Status:           employee.Status,
 		}
 
-		return nil
+		// LOG ACTION
+		action := fmt.Sprintf("Membuat data karyawan baru dengan nama '%s'", req.FullName)
+		return utils.LogAction(tx, userID, companyProfileID, action, ipAddress)
 	})
 
 	if err != nil {
 		return nil, err
 	}
 
-	go func() {
-		domain := "company:" + companyProfileID.String()
-		userKey := "user:" + user.ID.String()
-		roleKey := "role:" + role.Name + "_" + companyProfileID.String()
-		_, _ = s.Enforcer.AddGroupingPolicy(userKey, roleKey, domain)
-		_ = s.Enforcer.SavePolicy()
-	}()
-
+	// SEND EMAIL ASYNC
 	if needSendEmail {
 		go func() {
 			if err := utils.SendEmail(emailToSend, "Akun Anda berhasil dibuat", emailBody); err != nil {
@@ -245,332 +194,374 @@ func (s *EmployeeManagementService) CreateEmployee(userID, employeeID, companyPr
 		}()
 	}
 
-	resp := &dto.EmployeePayload{
-		ID:               employee.ID.String(),
-		UserID:           user.ID.String(),
-		CompanyProfileID: companyProfileID.String(),
-		Email:            user.Email,
-		PasswordDefault:  user.PasswordDefault,
-		IsVerified:       user.IsVerified,
-		IDCardNumber:     safeString(req.IDCardNumber),
-		FullName:         employee.FullName,
-		DepartmentID:     department.ID.String(),
-		DepartmentName:   department.Name,
-		RoleID:           role.ID.String(),
-		RoleName:         role.Name,
-		EmploymentStatus: employee.EmploymentStatus,
-		JoinedDate:       safeFormatDate(employee.JoinedDate),
-		Status:           employee.Status,
-	}
-
 	return resp, nil
 }
 
-func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyProfileID uuid.UUID, req dto.EmployeeUpdateRequest, ipAddress string) (*dto.EmployeePayload, error) {
+func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyProfileID uuid.UUID, req dto.EmployeeRequest, ipAddress string) (*dto.EmployeePayload, error) {
 
-	var (
-		role            models.Role
-		department      models.Department
-		sendActivation  bool
-		activationEmail string
-		activationBody  string
-	)
-
-	req.FullName = toTitleCase(req.FullName)
-	req.Department = toTitleCase(req.Department)
-	req.Role = toTitleCase(req.Role)
-	req.EmploymentStatus = toTitleCase(req.EmploymentStatus)
-	req.Status = toTitleCase(req.Status)
-
-	var resp dto.EmployeePayload
+	var resp *dto.EmployeePayload
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
+
+		// === Ambil employee + relasi lengkap ===
 		var employee models.Employee
-		if err := tx.Preload("User").
+		if err := tx.
+			Preload("User").
 			Preload("Department").
 			Preload("Role").
-			Preload("EmployeeShifts.Shift").
+			Preload("Shift").
 			Where("id = ? AND company_profile_id = ?", employeeID, companyProfileID).
 			First(&employee).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("employee not found")
-			}
-			return fmt.Errorf("failed to fetch employee: %w", err)
+			return fmt.Errorf("employee not found: %w", err)
 		}
 
+		if employee.User == nil {
+			return fmt.Errorf("associated user not found for employee")
+		}
+
+		// ============================================
+		// =========== UPDATE EMAIL USER ================
+		// ============================================
 		if req.Email != "" && req.Email != employee.User.Email {
-			var existing models.User
-			if err := tx.Where("email = ? AND id <> ?", req.Email, employee.User.ID).
-				First(&existing).Error; err == nil {
-				return fmt.Errorf("email %s already in use", req.Email)
+
+			var existingUser models.User
+			if err := tx.Where("email = ?", req.Email).First(&existingUser).Error; err == nil {
+				if existingUser.ID != employee.UserID {
+					return fmt.Errorf("email %s already in use", req.Email)
+				}
 			}
+
+			if err := tx.Model(&employee.User).
+				Update("email", req.Email).Error; err != nil {
+				return fmt.Errorf("failed update email: %w", err)
+			}
+
 			employee.User.Email = req.Email
-			if err := tx.Save(&employee.User).Error; err != nil {
-				return fmt.Errorf("failed to update user email: %w", err)
-			}
 		}
 
-		if req.Password != "" {
-			hashed, err := utils.HashPassword(req.Password)
+		// === Update verified ===
+		if req.IsVerified != nil {
+			if err := tx.Model(&employee.User).
+				Update("is_verified", *req.IsVerified).Error; err != nil {
+				return fmt.Errorf("failed update verification: %w", err)
+			}
+			employee.User.IsVerified = *req.IsVerified
+		}
+
+		// ============================================
+		// =========== UPDATE DEPARTMENT ===============
+		// ============================================
+		var department *models.Department
+		if req.DepartmentID != "" {
+			deptID, err := uuid.Parse(req.DepartmentID)
 			if err != nil {
-				return fmt.Errorf("failed to hash password: %w", err)
+				return fmt.Errorf("invalid departmentId")
 			}
-			employee.User.Password = hashed
-			employee.User.PasswordDefault = ""
-			if err := tx.Save(&employee.User).Error; err != nil {
-				return fmt.Errorf("failed to update password: %w", err)
+
+			var dept models.Department
+			if err := tx.Where("id = ?", deptID).First(&dept).Error; err != nil {
+				return fmt.Errorf("department not found")
 			}
+
+			employee.DepartmentID = &deptID
+			department = &dept
+		} else {
+			department = employee.Department
 		}
 
-		if req.Department != "" {
-			if err := tx.Where("LOWER(name) = LOWER(?) AND company_profile_id = ?", req.Department, companyProfileID).
-				First(&department).Error; err != nil {
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return fmt.Errorf("department '%s' not found", req.Department)
-				}
-				return fmt.Errorf("failed to query department: %w", err)
+		// ============================================
+		// =============== UPDATE ROLE =================
+		// ============================================
+		var role *models.Role
+		if req.RoleID != "" {
+			roleID, err := uuid.Parse(req.RoleID)
+			if err != nil {
+				return fmt.Errorf("invalid roleId")
 			}
-			employee.DepartmentID = &department.ID
-		} else if employee.Department != nil {
-			department = *employee.Department
+
+			var rl models.Role
+			if err := tx.Where("id = ?", roleID).First(&rl).Error; err != nil {
+				return fmt.Errorf("role not found")
+			}
+
+			employee.RoleID = roleID
+			role = &rl
+		} else {
+			role = employee.Role
 		}
 
-		if req.Role != "" {
-			if err := tx.Where("LOWER(name) = LOWER(?) AND company_profile_id = ?", req.Role, companyProfileID).
-				First(&role).Error; err != nil {
-				if errors.Is(err, gorm.ErrRecordNotFound) {
-					return fmt.Errorf("role '%s' not found", req.Role)
-				}
-				return fmt.Errorf("failed to query role: %w", err)
-			}
-			employee.RoleID = role.ID
-		} else if employee.Role != nil {
-			role = *employee.Role
+		// ============================================
+		// ========== UPDATE FIELD LAINNYA =============
+		// ============================================
+		if req.IDCardNumber != nil {
+			employee.IDCardNumber = req.IDCardNumber
 		}
 
-		if req.IDCardNumber != "" {
-			employee.IDCardNumber = &req.IDCardNumber
-		}
 		if req.FullName != "" {
-			employee.FullName = req.FullName
+			employee.FullName = helpers.ToTitleCase(req.FullName)
 		}
+
 		if req.EmploymentStatus != "" {
 			employee.EmploymentStatus = req.EmploymentStatus
 		}
+
 		if req.Status != "" {
 			employee.Status = req.Status
 		}
 
-		if req.PKWTTNumber != nil {
-			newValue := strings.TrimSpace(*req.PKWTTNumber)
-			if newValue == "" {
-				employee.PKWTTNumber = nil
-			} else {
-				var existing models.Employee
-				if err := tx.
-					Where("company_profile_id = ? AND pkwtt_number = ? AND id <> ?", companyProfileID, newValue, employee.ID).
-					First(&existing).Error; err == nil {
-					return fmt.Errorf("PKWTT number '%s' already exists for this company", newValue)
-				}
-				employee.PKWTTNumber = &newValue
-			}
-		}
-
-		if req.JoinedDate != nil && *req.JoinedDate != "" {
-			parsedDate, err := time.Parse("2006-01-02", *req.JoinedDate)
-			if err != nil {
-				return fmt.Errorf("invalid joinedDate format, must be 2006-01-02")
-			}
-			employee.JoinedDate = &parsedDate
-		}
-
-		wasUnverified := !employee.User.IsVerified
-		if req.IsVerified != nil && *req.IsVerified && wasUnverified {
-			employee.User.IsVerified = true
-			if err := tx.Save(&employee.User).Error; err != nil {
-				return fmt.Errorf("failed to update verification status: %w", err)
-			}
-
-			activationEmail = employee.User.Email
-			activationBody = fmt.Sprintf(
-				"Halo %s,\n\nAkun Anda telah diaktifkan! Silakan login menggunakan:\nEmail: %s\nPassword: (gunakan password default atau yang telah Anda ubah)\n\nSalam,\nTim HRD",
-				employee.FullName,
-				employee.User.Email,
-			)
-			sendActivation = true
+		if !req.JoinedDate.IsZero() {
+			employee.JoinedDate = &req.JoinedDate
 		}
 
 		employee.UpdatedAt = time.Now()
+
 		if err := tx.Save(&employee).Error; err != nil {
 			return fmt.Errorf("failed to update employee: %w", err)
 		}
 
-		action := fmt.Sprintf("Updated employee '%s'", employee.FullName)
-		if err := s.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
-			return fmt.Errorf("failed to log action: %w", err)
+		// === Ambil company untuk payload ===
+		var company models.CompanyProfile
+		if err := tx.Where("id = ?", companyProfileID).First(&company).Error; err != nil {
+			return fmt.Errorf("failed to load company profile")
 		}
 
-		resp = dto.EmployeePayload{
-				ID:               employee.ID.String(),
-				UserID:           employee.User.ID.String(),
-				CompanyProfileID: companyProfileID.String(),
-				Email:            employee.User.Email,
-				IsVerified:       employee.User.IsVerified,
-				IDCardNumber:     safeString(employee.IDCardNumber),
-				FullName:         employee.FullName,
-				DepartmentID:     employee.DepartmentID.String(),
-				DepartmentName:   department.Name,
-				RoleID:           employee.RoleID.String(),
-				RoleName:         role.Name,
-				EmploymentStatus: employee.EmploymentStatus,
-				PKWTTNumber:      safeString(employee.PKWTTNumber),
-				JoinedDate:       safeFormatDate(employee.JoinedDate),
-				Status:           employee.Status,
-				Shifts: func() *dto.ShiftDataPayload {
-					if len(employee.EmployeeShifts) > 0 {
-						active := employee.EmployeeShifts[0]
-						return &dto.ShiftDataPayload{
-							ID:        active.Shift.ID.String(),
-							Name:      active.Shift.ShiftName,
-							StartTime: active.Shift.StartTime,
-							EndTime:   active.Shift.EndTime,
-						}
-					}
-					return nil
-				}(),
+		// === Shift Data ===
+		var shiftInfo *dto.ShiftInfo
+		if employee.ShiftID != nil && employee.Shift != nil {
+			var dayOfWeek []int
+			if employee.Shift.DayOfWeek != nil {
+				_ = json.Unmarshal(employee.Shift.DayOfWeek, &dayOfWeek)
 			}
 
-		return nil
+			shiftInfo = &dto.ShiftInfo{
+				ID:           employee.Shift.ID.String(),
+				ShiftName:    employee.Shift.ShiftName,
+				ShiftTime:    fmt.Sprintf("%s - %s", employee.Shift.StartTime, employee.Shift.EndTime),
+				IsNightShift: employee.Shift.IsNightShift,
+				DayOfWeek:    dayOfWeek,
+			}
+		}
+
+		// === Format Joined Date ===
+		joined := ""
+		if employee.JoinedDate != nil {
+			joined = helpers.DateFormat(*employee.JoinedDate)
+		}
+
+		var deptNamePtr *string
+		if department != nil {
+			deptNamePtr = &department.Name
+		}
+
+		var roleNamePtr *string
+		if role != nil {
+			roleNamePtr = &role.Name
+		}
+
+		resp = &dto.EmployeePayload{
+			ID:               employee.ID.String(),
+			CompanyName:      company.Name,
+			Email:            employee.User.Email,
+			IsVerified:       employee.User.IsVerified,
+			IDCardNumber:     helpers.SafeStringPtr(employee.IDCardNumber),
+			FullName:         employee.FullName,
+			DepartmentName:   helpers.SafeStringPtr(deptNamePtr),
+			RoleName:         helpers.SafeStringPtr(roleNamePtr),
+			EmploymentStatus: employee.EmploymentStatus,
+			JoinedDate:       joined,
+			Status:           employee.Status,
+			Shifts:           shiftInfo,
+			PhoneNumber:      helpers.SafeStringPtr(employee.PhoneNumber),
+			Picture:          helpers.SafeStringPtr(employee.Picture),
+		}
+
+		return utils.LogAction(tx, userID, companyProfileID,
+			fmt.Sprintf("Edit Pegawai '%s'", employee.FullName), ipAddress)
 	})
 
 	if err != nil {
 		return nil, err
 	}
 
-	if sendActivation {
-		go func() {
-			if err := utils.SendEmail(activationEmail, "Akun Anda Telah Aktif", activationBody); err != nil {
-				log.Printf("[WARN] Failed to send activation email to %s: %v", activationEmail, err)
-			}
-		}()
-	}
-
-	if req.Role != "" {
-		go func() {
-			domain := "company:" + companyProfileID.String()
-			userKey := "user:" + employeeID.String()
-			roleKey := "role:" + role.Name + "_" + companyProfileID.String()
-			_, _ = s.Enforcer.AddGroupingPolicy(userKey, roleKey, domain)
-			_ = s.Enforcer.SavePolicy()
-		}()
-	}
-
-	return &resp, nil
+	return resp, nil
 }
 
 func (s *EmployeeManagementService) DeleteEmployee(userID, employeeID, companyProfileID uuid.UUID, ipAddress string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
-		var employee models.Employee
-		if err := tx.Preload("User").
-			Preload("Department").
-			Preload("Role").
-			Where("id = ? AND company_profile_id = ?", employeeID, companyProfileID).
-			First(&employee).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("employee not found")
-			}
-			return fmt.Errorf("failed to fetch employee: %w", err)
-		}
+    ctx := context.Background()
 
-		if err := tx.Where("employee_id = ? AND company_profile_id = ?", employee.ID, companyProfileID).
-			Delete(&models.EmployeeShift{}).Error; err != nil {
-			log.Printf("[WARN] failed to delete employee shifts: %v", err)
-		}
+    return s.DB.Transaction(func(tx *gorm.DB) error {
 
-		if err := tx.Where("employee_id = ?", employee.ID).
-			Delete(&models.LeaveTicket{}).Error; err != nil {
-			log.Printf("[WARN] failed to delete leave tickets: %v", err)
-		}
+        // ============================
+        // Ambil employee + User
+        // ============================
+        var employee models.Employee
+        if err := tx.WithContext(ctx).
+            Preload("User").
+            First(&employee, "id = ? AND company_profile_id = ?", employeeID, companyProfileID).Error; err != nil {
 
-		if err := tx.Delete(&employee).Error; err != nil {
-			return fmt.Errorf("failed to delete employee: %w", err)
-		}
+            if errors.Is(err, gorm.ErrRecordNotFound) {
+                return fmt.Errorf("employee not found")
+            }
+            return fmt.Errorf("failed to fetch employee: %w", err)
+        }
 
-		if employee.User != nil {
-			var count int64
-			if err := tx.Model(&models.Employee{}).
-				Where("user_id = ? AND company_profile_id = ?", employee.User.ID, companyProfileID).
-				Count(&count).Error; err != nil {
-				log.Printf("[WARN] failed to count other employees for user: %v", err)
-			}
+        // Simpan ID user
+        var associatedUserID uuid.UUID
+        if employee.User != nil {
+            associatedUserID = employee.User.ID
+        }
 
-			if count == 0 {
-				if err := tx.Delete(&employee.User).Error; err != nil {
-					log.Printf("[WARN] failed to delete user (id=%s): %v", employee.User.ID, err)
-				}
-			}
-		}
+        // ============================
+        // Hapus employee
+        // ============================
+        if err := tx.Delete(&employee).Error; err != nil {
+            return fmt.Errorf("failed to delete employee: %w", err)
+        }
 
-		action := fmt.Sprintf("Deleted employee '%s'", employee.FullName)
-		if err := s.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
-			log.Printf("[WARN] failed to log delete action: %v", err)
-		}
+        // ============================
+        // Jika user masih dipakai employee lain, jangan dihapus
+        // ============================
+        if associatedUserID != uuid.Nil {
+            var count int64
+            tx.Model(&models.Employee{}).
+                Where("user_id = ?", associatedUserID).
+                Count(&count)
 
-		return nil
-	})
+            if count == 0 {
+                // tidak dipakai employee lain → hapus user
+                if err := tx.Delete(&models.User{}, "id = ?", associatedUserID).Error; err != nil {
+                    return fmt.Errorf("failed to delete associated user: %w", err)
+                }
+            }
+        }
+
+        // ============================
+        // Log action
+        // ============================
+        action := fmt.Sprintf("Menghapus pegawai '%s'", employee.FullName)
+        if err := utils.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
+            return fmt.Errorf("failed to log action: %w", err)
+        }
+
+        return nil
+    })
 }
 
+// func (s *EmployeeManagementService) DeleteEmployee(ctx context.Context, userID uuid.UUID, companyProfileID uuid.UUID, employeeID uuid.UUID, ipAddress string) error {
+
+// 	return s.DB.Transaction(func(tx *gorm.DB) error {
+// 		// load employee dulu
+// 		emp, err := s.EmployeeRepo.FindByID(ctx, employeeID, companyProfileID)
+// 		if err != nil {
+// 			if errors.Is(err, gorm.ErrRecordNotFound) {
+// 				return errors.New("employee not found")
+// 			}
+// 			return err
+// 		}
+
+// 		// hapus semua relasi
+// 		if err := s.AttendanceRepo.DeleteByEmployeeID(ctx, emp.ID); err != nil {
+// 			return err
+// 		}
+// 		if err := s.WorkLeaveRepo.DeleteByEmployeeID(ctx, emp.ID); err != nil {
+// 			return err
+// 		}
+// 		if err := s.EmployeeShiftRepo.DeleteByEmployeeID(ctx, emp.ID); err != nil {
+// 			return err
+// 		}
+// 		if err := s.WorkPlanTaskRepo.DeleteByCreatorID(ctx, emp.ID); err != nil {
+// 			return err
+// 		}
+// 		if err := s.LeaveTicketRepo.DeleteByEmployeeID(ctx, emp.ID); err != nil {
+// 			return err
+// 		}
+
+// 		// hapus user terkait (optional)
+// 		if emp.UserID != uuid.Nil {
+// 			if err := s.UserRepo.Delete(ctx, emp.UserID); err != nil {
+// 				return err
+// 			}
+// 		}
+
+// 		// hapus employee
+// 		if err := s.EmployeeRepo.Delete(ctx, emp.ID); err != nil {
+// 			return err
+// 		}
+
+// 		return nil
+// 	})
+// }
+
 func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, companyProfileID uuid.UUID) (*dto.DataEmployee, error) {
+
 	var employees []models.Employee
 
-	if err := s.DB.
+	// ==============================
+	// Ambil data employee lengkap
+	// ==============================
+	err := s.DB.WithContext(ctx).
 		Preload("User").
 		Preload("Department").
 		Preload("Role").
-		Preload("EmployeeShifts", "is_active = ?", true).
+		Preload("CompanyProfile").
 		Preload("EmployeeShifts.Shift").
 		Where("company_profile_id = ?", companyProfileID).
-		Find(&employees).Error; err != nil {
+		Find(&employees).Error
+
+	if err != nil {
 		return nil, fmt.Errorf("failed to get employees: %w", err)
 	}
 
-	var responses []dto.EmployeePayload
+	// ==============================
+	// Build Response
+	// ==============================
+	responses := make([]dto.EmployeePayload, 0, len(employees))
 
 	for _, emp := range employees {
-		var shiftData *dto.ShiftDataPayload
+
+		// ---------- Shift Info ----------
+		var shiftData *dto.ShiftInfo
+
 		for _, empShift := range emp.EmployeeShifts {
 			if empShift.IsActive && empShift.Shift != nil {
 				shift := empShift.Shift
-				shiftData = &dto.ShiftDataPayload{
+
+				var dayOfWeek []int
+				if shift.DayOfWeek != nil {
+					_ = json.Unmarshal(shift.DayOfWeek, &dayOfWeek)
+				}
+
+				shiftData = &dto.ShiftInfo{
 					ID:        shift.ID.String(),
-					Name:      shift.ShiftName,
-					StartTime: shift.StartTime,
-					EndTime:   shift.EndTime,
+					ShiftName: shift.ShiftName,
+					ShiftTime: fmt.Sprintf("%s - %s", shift.StartTime, shift.EndTime),
+					DayOfWeek: dayOfWeek,
 				}
 				break
 			}
 		}
 
-		var deptID, deptName, roleID, roleName string
-		if emp.DepartmentID != nil {
-			deptID = emp.DepartmentID.String()
-		}
+		// ---------- Basic Fields ----------
+		deptName := ""
 		if emp.Department != nil {
 			deptName = emp.Department.Name
 		}
-		if emp.RoleID != uuid.Nil {
-			roleID = emp.RoleID.String()
-		}
+
+		roleName := ""
 		if emp.Role != nil {
 			roleName = emp.Role.Name
 		}
 
-		var idCard, pkwtt, phone, picture string
+		email := ""
+		isVerified := false
+		if emp.User != nil {
+			email = emp.User.Email
+			isVerified = emp.User.IsVerified
+		}
+
+		idCard, phone, picture := "", "", ""
 		if emp.IDCardNumber != nil {
 			idCard = *emp.IDCardNumber
-		}
-		if emp.PKWTTNumber != nil {
-			pkwtt = *emp.PKWTTNumber
 		}
 		if emp.PhoneNumber != nil {
 			phone = *emp.PhoneNumber
@@ -579,25 +570,27 @@ func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, co
 			picture = *emp.Picture
 		}
 
-		joinedDate := ""
-		if emp.JoinedDate != nil && !emp.JoinedDate.IsZero() {
-			joinedDate = emp.JoinedDate.Format("31 January 2006")
+		companyName := ""
+		if emp.CompanyProfile != nil {
+			companyName = emp.CompanyProfile.Name
 		}
 
+		joinedDate := ""
+		if emp.JoinedDate != nil {
+			joinedDate = helpers.DateFormat(*emp.JoinedDate)
+		}
+
+		// ---------- Build Payload ----------
 		payload := dto.EmployeePayload{
 			ID:               emp.ID.String(),
-			UserID:           emp.UserID.String(),
-			CompanyProfileID: companyProfileID.String(),
-			Email:            emp.User.Email,
-			IsVerified:       emp.User.IsVerified,
+			CompanyName:      companyName,
+			Email:            email,
+			IsVerified:       isVerified,
 			IDCardNumber:     idCard,
 			FullName:         emp.FullName,
-			DepartmentID:     deptID,
 			DepartmentName:   deptName,
-			RoleID:           roleID,
 			RoleName:         roleName,
 			EmploymentStatus: emp.EmploymentStatus,
-			PKWTTNumber:      pkwtt,
 			JoinedDate:       joinedDate,
 			Status:           emp.Status,
 			PhoneNumber:      phone,
@@ -608,25 +601,31 @@ func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, co
 		responses = append(responses, payload)
 	}
 
-	result := &dto.DataEmployee{
+	// ==============================
+	// Return Final Response
+	// ==============================
+	return &dto.DataEmployee{
 		Count: len(responses),
 		Data:  responses,
-	}
-
-	return result, nil
+	}, nil
 }
 
-func (s *EmployeeManagementService) DetailEmployee(ctx context.Context, employeeID, companyProfileID uuid.UUID) (*dto.EmployeePayload, error) {
-	var emp models.Employee
+func (s *EmployeeManagementService) DetailEmployee(
+	ctx context.Context,
+	employeeID, companyProfileID uuid.UUID,
+) (*dto.EmployeeDetailResponse, error) {
 
-	err := s.DB.
+	// ============================
+	// Ambil Employee + Semua Relasi
+	// ============================
+	var emp models.Employee
+	err := s.DB.WithContext(ctx).
 		Preload("User").
 		Preload("Department").
 		Preload("Role").
-		Preload("EmployeeShifts", "is_active = ?", true).
+		Preload("CompanyProfile").
 		Preload("EmployeeShifts.Shift").
-		Where("id = ? AND company_profile_id = ?", employeeID, companyProfileID).
-		First(&emp).Error
+		First(&emp, "id = ? AND company_profile_id = ?", employeeID, companyProfileID).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -635,215 +634,151 @@ func (s *EmployeeManagementService) DetailEmployee(ctx context.Context, employee
 		return nil, fmt.Errorf("failed to get employee detail: %w", err)
 	}
 
-	var shiftData *dto.ShiftDataPayload
+	// ===========================================
+	// Shift Aktif
+	// ===========================================
+	var shiftData dto.ShiftInfo
 	for _, empShift := range emp.EmployeeShifts {
 		if empShift.IsActive && empShift.Shift != nil {
-			shift := empShift.Shift
-			shiftData = &dto.ShiftDataPayload{
-				ID:        shift.ID.String(),
-				Name:      shift.ShiftName,
-				StartTime: shift.StartTime,
-				EndTime:   shift.EndTime,
+			var dayOfWeek []int
+			if empShift.Shift.DayOfWeek != nil {
+				_ = json.Unmarshal(empShift.Shift.DayOfWeek, &dayOfWeek)
+			}
+
+			shiftData = dto.ShiftInfo{
+				ID:        empShift.Shift.ID.String(),
+				ShiftName: empShift.Shift.ShiftName,
+				ShiftTime: fmt.Sprintf("%s - %s", empShift.Shift.StartTime, empShift.Shift.EndTime),
+				DayOfWeek: dayOfWeek,
 			}
 			break
 		}
 	}
 
-	var deptID, deptName, roleID, roleName string
-	if emp.DepartmentID != nil {
-		deptID = emp.DepartmentID.String()
-	}
+	// ===========================================
+	// Department
+	// ===========================================
+	var dept dto.DepartmentPayload
 	if emp.Department != nil {
-		deptName = emp.Department.Name
+		dept = dto.DepartmentPayload{
+			ID:   emp.Department.ID.String(),
+			Name: emp.Department.Name,
+		}
 	}
-	if emp.RoleID != uuid.Nil {
-		roleID = emp.RoleID.String()
-	}
+
+	// ===========================================
+	// Role
+	// ===========================================
+	var role dto.RolePermissionPayload
 	if emp.Role != nil {
-		roleName = emp.Role.Name
+		role = dto.RolePermissionPayload{
+			ID:   emp.Role.ID.String(),
+			Name: emp.Role.Name,
+		}
 	}
 
-	var idCard, pkwtt, phone, picture string
-	if emp.IDCardNumber != nil {
-		idCard = *emp.IDCardNumber
-	}
-	if emp.PKWTTNumber != nil {
-		pkwtt = *emp.PKWTTNumber
-	}
-	if emp.PhoneNumber != nil {
-		phone = *emp.PhoneNumber
-	}
-	if emp.Picture != nil {
-		picture = *emp.Picture
+	// ===========================================
+	// Certification & Children (JSON)
+	// ===========================================
+	var certs []dto.Certification
+	if emp.Certification != nil {
+		_ = json.Unmarshal([]byte(*emp.Certification), &certs)
 	}
 
+	var children []dto.Children
+	if emp.Children != nil {
+		_ = json.Unmarshal([]byte(*emp.Children), &children)
+	}
+
+	// ===========================================
+	// Format tanggal
+	// ===========================================
+	birthDate := ""
+	if emp.BirthDate != nil {
+		birthDate = helpers.DateFormat(*emp.BirthDate)
+	}
 	joinedDate := ""
-	if emp.JoinedDate != nil && !emp.JoinedDate.IsZero() {
-		joinedDate = emp.JoinedDate.Format("02/01/2006")
+	if emp.JoinedDate != nil {
+		joinedDate = helpers.DateFormat(*emp.JoinedDate)
+	}
+	resignDate := ""
+	if emp.ResignDate != nil {
+		resignDate = helpers.DateFormat(*emp.ResignDate)
+	}
+	lastMedicalCheck := ""
+	if emp.LastMedicalCheck != nil {
+		lastMedicalCheck = helpers.DateFormat(*emp.LastMedicalCheck)
 	}
 
-	resp := dto.EmployeePayload{
-		ID:               emp.ID.String(),
-		UserID:           emp.UserID.String(),
-		CompanyProfileID: companyProfileID.String(),
-		Email:            emp.User.Email,
-		IsVerified:       emp.User.IsVerified,
-		IDCardNumber:     idCard,
-		FullName:         emp.FullName,
-		DepartmentID:     deptID,
-		DepartmentName:   deptName,
-		RoleID:           roleID,
-		RoleName:         roleName,
-		EmploymentStatus: emp.EmploymentStatus,
-		PKWTTNumber:      pkwtt,
+	// ===========================================
+	// Response Final
+	// ===========================================
+	resp := dto.EmployeeDetailResponse{
+		ID: emp.ID.String(),
+
+		// INFORMASI PRIBADI
+		Picture:         helpers.SafeStringPtr(emp.Picture),
+		FullName:        emp.FullName,
+		BirthPlace:      helpers.SafeStringPtr(emp.BirthPlace),
+		BirthDate:       birthDate,
+		Gender:          helpers.SafeStringPtr(emp.Gender),
+		KTPNumber:       helpers.SafeStringPtr(emp.KTPNumber),
+		NPWPNumber:      helpers.SafeStringPtr(emp.NPWPNumber),
+		MaritalStatus:   helpers.SafeStringPtr(emp.MaritalStatus),
+		Citizenship:     helpers.SafeStringPtr(emp.Citizenship),
+		Religion:        helpers.SafeStringPtr(emp.Religion),
+		Address:         helpers.SafeStringPtr(emp.Address),
+		DomicileAddress: helpers.SafeStringPtr(emp.DomicileAddress),
+		BloodType:       helpers.SafeStringPtr(emp.BloodType),
+
+		// Pekerjaan
+		IDCardNumber:     helpers.SafeStringPtr(emp.IDCardNumber),
 		JoinedDate:       joinedDate,
+		EmploymentStatus: emp.EmploymentStatus,
+		ResignDate:       resignDate,
 		Status:           emp.Status,
-		PhoneNumber:      phone,
-		Picture:          picture,
-		Shifts:           shiftData,
+		Department:       dept,
+		Role:             role,
+		Shift:            shiftData,
+
+		// Kontak
+		PhoneNumber:    helpers.SafeStringPtr(emp.PhoneNumber),
+		EmergencyPhone: helpers.SafeStringPtr(emp.EmergencyPhone),
+
+		// Pendidikan
+		LastEducation:      helpers.SafeStringPtr(emp.LastEducation),
+		EducationInstitute: helpers.SafeStringPtr(emp.EducationInstitute),
+		Major:              helpers.SafeStringPtr(emp.Major),
+		GraduationYear:     helpers.SafeStringPtr(emp.GraduationYear),
+		Certification:      certs,
+
+		// Keluarga
+		SpouseName: helpers.SafeStringPtr(emp.SpouseName),
+		Children:   children,
+
+		// Kesehatan
+		BPJSForHealth:    helpers.SafeStringPtr(emp.BPJSForHealth),
+		BPJSForWork:      helpers.SafeStringPtr(emp.BPJSForWork),
+		Height:           helpers.SafeStringPtr(emp.Height),
+		Weight:           helpers.SafeStringPtr(emp.Weight),
+		DiseaseHistory:   helpers.SafeStringPtr(emp.DiseaseHistory),
+		LastMedicalCheck: lastMedicalCheck,
+
+		// Keuangan
+		BankAccountNumber: helpers.SafeStringPtr(emp.BankAccountNumber),
+		BankName:          helpers.SafeStringPtr(emp.BankName),
+		BankAccountName:   helpers.SafeStringPtr(emp.BankAccountName),
+		TaxStatus:         helpers.SafeStringPtr(emp.TaxStatus),
+		BasicSalary:       helpers.FormatRupiah(emp.BasicSalary),
+		Allowances:        helpers.FormatRupiah(emp.Allowances),
+		TotalIncome:       helpers.FormatRupiah(emp.TotalIncome),
 	}
 
 	return &resp, nil
 }
 
-func (s *EmployeeManagementService) AssignShiftToEmployees(userID, employeeID, companyProfileID uuid.UUID, req dto.AssignShiftRequest, ipAddress string) ([]*dto.EmployeePayload, error) {
 
-	var responses []*dto.EmployeePayload
-
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
-
-		var shift models.Shift
-		if err := tx.
-			Where("id = ? AND company_profile_id = ?", req.ShiftID, companyProfileID).
-			First(&shift).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return fmt.Errorf("shift not found")
-			}
-			return fmt.Errorf("failed to get shift: %w", err)
-		}
-
-		var employees []models.Employee
-		if err := tx.
-			Preload("User").
-			Preload("Department").
-			Preload("Role").
-			Where("id IN ? AND company_profile_id = ?", req.EmployeeIDs, companyProfileID).
-			Find(&employees).Error; err != nil {
-			return fmt.Errorf("failed to get employees: %w", err)
-		}
-
-		if len(employees) == 0 {
-			return fmt.Errorf("no employees found for the given IDs")
-		}
-
-		now := time.Now()
-
-		for _, emp := range employees {
-
-			if emp.DepartmentID == nil {
-				return fmt.Errorf("employee '%s' does not have a department assigned", emp.FullName)
-			}
-
-			if err := tx.Model(&models.EmployeeShift{}).
-				Where("employee_id = ? AND company_profile_id = ? AND is_active = ?", emp.ID, companyProfileID, true).
-				Update("is_active", false).Error; err != nil {
-				return fmt.Errorf("failed to deactivate old shift for employee %s: %w", emp.FullName, err)
-			}
-
-			newShift := models.EmployeeShift{
-				ID:               uuid.New(),
-				EmployeeID:       emp.ID,
-				ShiftID:          shift.ID,
-				CompanyProfileID: companyProfileID,
-				CreatedAt:        now,
-				UpdatedAt:        now,
-			}
-			if err := tx.Create(&newShift).Error; err != nil {
-				return fmt.Errorf("failed to assign new shift for employee %s: %w", emp.FullName, err)
-			}
-
-			payload := dto.EmployeePayload{
-				ID:               emp.ID.String(),
-				UserID:           emp.UserID.String(),
-				CompanyProfileID: companyProfileID.String(),
-				Email: func() string {
-					if emp.User != nil {
-						return emp.User.Email
-					}
-					return ""
-				}(),
-				IsVerified:   emp.User != nil && emp.User.IsVerified,
-				IDCardNumber: *emp.IDCardNumber,
-				FullName:     emp.FullName,
-				DepartmentID: func() string {
-					if emp.DepartmentID != nil {
-						return emp.DepartmentID.String()
-					} else {
-						return ""
-					}
-				}(),
-				DepartmentName: func() string {
-					if emp.Department != nil {
-						return emp.Department.Name
-					} else {
-						return ""
-					}
-				}(),
-				RoleID: func() string {
-					if emp.RoleID != uuid.Nil {
-						return emp.RoleID.String()
-					} else {
-						return ""
-					}
-				}(),
-				RoleName: func() string {
-					if emp.Role != nil {
-						return emp.Role.Name
-					} else {
-						return ""
-					}
-				}(),
-				EmploymentStatus: emp.EmploymentStatus,
-				PKWTTNumber: func() string {
-					if emp.PKWTTNumber != nil {
-						return *emp.PKWTTNumber
-					}
-					return ""
-				}(),
-				JoinedDate: func() string {
-					if !emp.JoinedDate.IsZero() {
-						return emp.JoinedDate.Format("31 January 2006")
-					}
-					return ""
-				}(),
-				Status: emp.Status,
-				Shifts: &dto.ShiftDataPayload{
-					ID:        shift.ID.String(),
-					Name:      shift.ShiftName,
-					StartTime: shift.StartTime,
-					EndTime:   shift.EndTime,
-				},
-			}
-
-			responses = append(responses, &payload)
-		}
-
-		action := fmt.Sprintf("Assigned shift '%s' to %d employees", shift.ShiftName, len(employees))
-		if err := s.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
-			return fmt.Errorf("failed to log action: %w", err)
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	return responses, nil
-}
-
-func (s *EmployeeManagementService) GenerateEmployeeTemplate(userID, employeeID, companyProfileID uuid.UUID, ipAddress string) (*bytes.Buffer, error) {
+func (s *EmployeeManagementService) GenerateEmployeeTemplate(userID, companyProfileID uuid.UUID, ipAddress string) (*bytes.Buffer, error) {
 	f := excelize.NewFile()
 	sheet := "EmployeeTemplate"
 
@@ -880,11 +815,11 @@ func (s *EmployeeManagementService) GenerateEmployeeTemplate(userID, employeeID,
 			return fmt.Errorf("failed to load roles: %w", err)
 		}
 
-		if err := tx.First(&employee, "id = ? AND company_profile_id = ?", employeeID, companyProfileID).Error; err != nil {
+		if err := tx.First(&employee, "id = ? AND company_profile_id = ?", userID, companyProfileID).Error; err != nil {
 			employee.FullName = "Unknown"
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID, "Downloaded employee template", ipAddress); err != nil {
+		if err := utils.LogAction(tx, userID, companyProfileID, "Downloaded employee template", ipAddress); err != nil {
 			fmt.Printf("[WARN] failed to log action: %v\n", err)
 		}
 		return nil
@@ -945,7 +880,8 @@ func (s *EmployeeManagementService) GenerateEmployeeTemplate(userID, employeeID,
 	return &buf, nil
 }
 
-func (s *EmployeeManagementService) ImportEmployees(userID, employeeID, companyProfileID uuid.UUID, ipAddress string, file multipart.File) ([]dto.EmployeePayload, error) {
+func (s *EmployeeManagementService) ImportEmployees(userID, companyProfileID uuid.UUID, ipAddress string, file multipart.File) ([]dto.EmployeePayload, error) {
+
 	f, err := excelize.OpenReader(file)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read Excel file: %w", err)
@@ -954,17 +890,16 @@ func (s *EmployeeManagementService) ImportEmployees(userID, employeeID, companyP
 
 	sheet := "EmployeeTemplate"
 	if !s.sheetExists(f, sheet) {
-		sheetList := f.GetSheetList()
-		if len(sheetList) == 0 {
+		sheets := f.GetSheetList()
+		if len(sheets) == 0 {
 			return nil, fmt.Errorf("no sheets found in Excel file")
 		}
-		sheet = sheetList[0]
-		log.Printf("[INFO] Using sheet: %s", sheet)
+		sheet = sheets[0]
 	}
 
 	rows, err := f.GetRows(sheet)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read rows from sheet: %w", err)
+		return nil, fmt.Errorf("failed to read rows: %w", err)
 	}
 	if len(rows) < 2 {
 		return nil, fmt.Errorf("no data found in Excel file")
@@ -975,25 +910,41 @@ func (s *EmployeeManagementService) ImportEmployees(userID, employeeID, companyP
 		failedRows  []string
 	)
 
+	ctx := context.Background()
+
+	// ============================================================
+	// 🔥 LOAD DEPARTMENTS TANPA REPOSITORY
+	// ============================================================
 	var departments []models.Department
-	if err := s.DB.Where("company_profile_id = ?", companyProfileID).Find(&departments).Error; err != nil {
+	if err := s.DB.WithContext(ctx).
+		Where("company_profile_id = ?", companyProfileID).
+		Find(&departments).Error; err != nil {
 		return nil, fmt.Errorf("failed to load departments: %w", err)
 	}
+
 	var roles []models.Role
-	if err := s.DB.Where("company_profile_id = ?", companyProfileID).Find(&roles).Error; err != nil {
+	if err := s.DB.WithContext(ctx).
+		Where("company_profile_id = ?", companyProfileID).
+		Find(&roles).Error; err != nil {
 		return nil, fmt.Errorf("failed to load roles: %w", err)
 	}
 
-	validDept := make(map[string]bool)
+	// Mapping
+	deptMap := map[string]uuid.UUID{}
 	for _, d := range departments {
-		validDept[strings.ToLower(strings.TrimSpace(d.Name))] = true
-	}
-	validRole := make(map[string]bool)
-	for _, r := range roles {
-		validRole[strings.ToLower(strings.TrimSpace(r.Name))] = true
+		deptMap[strings.ToLower(strings.TrimSpace(d.Name))] = d.ID
 	}
 
+	roleMap := map[string]uuid.UUID{}
+	for _, r := range roles {
+		roleMap[strings.ToLower(strings.TrimSpace(r.Name))] = r.ID
+	}
+
+	// ============================================================
+	// 🔥 PROCESS EACH ROW
+	// ============================================================
 	for i, row := range rows[1:] {
+
 		if len(row) < 7 {
 			failedRows = append(failedRows, fmt.Sprintf("Row %d: incomplete data", i+2))
 			continue
@@ -1002,8 +953,8 @@ func (s *EmployeeManagementService) ImportEmployees(userID, employeeID, companyP
 		email := strings.TrimSpace(row[0])
 		idCard := strings.TrimSpace(row[1])
 		fullName := strings.TrimSpace(row[2])
-		deptName := strings.TrimSpace(row[3])
-		roleName := strings.TrimSpace(row[4])
+		deptName := strings.ToLower(strings.TrimSpace(row[3]))
+		roleName := strings.ToLower(strings.TrimSpace(row[4]))
 		employmentStatus := strings.TrimSpace(row[5])
 		rawDate := strings.TrimSpace(row[6])
 
@@ -1012,62 +963,205 @@ func (s *EmployeeManagementService) ImportEmployees(userID, employeeID, companyP
 			continue
 		}
 
-		if !validDept[strings.ToLower(deptName)] {
-			failedRows = append(failedRows, fmt.Sprintf("Row %d: unknown department '%s'", i+2, deptName))
-			continue
-		}
-		if !validRole[strings.ToLower(roleName)] {
-			failedRows = append(failedRows, fmt.Sprintf("Row %d: unknown role '%s'", i+2, roleName))
+		deptID, ok := deptMap[deptName]
+		if !ok {
+			failedRows = append(failedRows,
+				fmt.Sprintf("Row %d: unknown department '%s'", i+2, row[3]))
 			continue
 		}
 
-		joinedDate := ""
+		roleID, ok := roleMap[roleName]
+		if !ok {
+			failedRows = append(failedRows,
+				fmt.Sprintf("Row %d: unknown role '%s'", i+2, row[4]))
+			continue
+		}
+
+		// Parse Tanggal
+		var joined time.Time
 		if rawDate != "" {
-			if parsed, err := parseExcelDate(rawDate); err == nil {
-				joinedDate = parsed
-			} else {
-				failedRows = append(failedRows, fmt.Sprintf("Row %d: invalid date '%s'", i+2, rawDate))
+			parsed, err := helpers.ParseExcelDateToTime(rawDate)
+			if err != nil {
+				failedRows = append(failedRows,
+					fmt.Sprintf("Row %d: invalid date '%s'", i+2, rawDate))
 				continue
 			}
+			joined = parsed
 		}
 
-		req := dto.EmployeeCreateRequest{
+		// Build payload → langsung pakai CreateEmployee
+		req := dto.EmployeeRequest{
 			Email:            email,
 			IDCardNumber:     &idCard,
 			FullName:         fullName,
-			Department:       deptName,
-			Role:             roleName,
+			DepartmentID:     deptID.String(),
+			RoleID:           roleID.String(),
 			EmploymentStatus: employmentStatus,
-			JoinedDate:       joinedDate,
+			JoinedDate:       joined,
 		}
 
-		resp, err := s.CreateEmployee(userID, employeeID, companyProfileID, req, ipAddress)
+		resp, err := s.CreateEmployee(userID, companyProfileID, req, ipAddress)
 		if err != nil {
-			failedRows = append(failedRows, fmt.Sprintf("Row %d failed: %v", i+2, err))
+			failedRows = append(failedRows,
+				fmt.Sprintf("Row %d failed: %v", i+2, err))
 			continue
 		}
 
-		if resp != nil {
-			successList = append(successList, *resp)
-			log.Printf("[INFO] Row %d imported successfully: %s", i+2, email)
-		} else {
-			failedRows = append(failedRows, fmt.Sprintf("Row %d: returned nil response", i+2))
-		}
+		successList = append(successList, *resp)
 	}
 
-	if err := s.DB.Transaction(func(tx *gorm.DB) error {
-		action := fmt.Sprintf("Imported %d employees (failed %d)", len(successList), len(failedRows))
-		return s.LogAction(tx, userID, companyProfileID, action, ipAddress)
-	}); err != nil {
-		log.Printf("[WARN] Failed to log import action: %v", err)
-	}
-
-	if len(failedRows) > 0 {
-		log.Printf("[WARN] Some rows failed to import:\n%s", strings.Join(failedRows, "\n"))
-	}
+	// Log
+	_ = utils.LogAction(
+		s.DB,
+		userID,
+		companyProfileID,
+		fmt.Sprintf("Imported %d employees, failed %d", len(successList), len(failedRows)),
+		ipAddress,
+	)
 
 	return successList, nil
 }
+
+// func (s *EmployeeManagementService) ImportEmployees(userID, companyProfileID uuid.UUID, ipAddress string, file multipart.File) ([]dto.EmployeePayload, error) {
+// 	f, err := excelize.OpenReader(file)
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to read Excel file: %w", err)
+// 	}
+// 	defer f.Close()
+
+// 	sheet := "EmployeeTemplate"
+// 	if !s.sheetExists(f, sheet) {
+// 		sheetList := f.GetSheetList()
+// 		if len(sheetList) == 0 {
+// 			return nil, fmt.Errorf("no sheets found in Excel file")
+// 		}
+// 		sheet = sheetList[0]
+// 		log.Printf("[INFO] Using sheet: %s", sheet)
+// 	}
+
+// 	rows, err := f.GetRows(sheet)
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to read rows from sheet: %w", err)
+// 	}
+// 	if len(rows) < 2 {
+// 		return nil, fmt.Errorf("no data found in Excel file")
+// 	}
+
+// 	var (
+// 		successList []dto.EmployeePayload
+// 		failedRows  []string
+// 	)
+
+// 	// === LOAD DEPARTMENTS ===
+// 	var departments []models.Department
+// 	if err := s.DB.Where("company_profile_id = ?", companyProfileID).Find(&departments).Error; err != nil {
+// 		return nil, fmt.Errorf("failed to load departments: %w", err)
+// 	}
+
+// 	// === LOAD ROLES ===
+// 	var roles []models.Role
+// 	if err := s.DB.Where("company_profile_id = ?", companyProfileID).Find(&roles).Error; err != nil {
+// 		return nil, fmt.Errorf("failed to load roles: %w", err)
+// 	}
+
+// 	// === MAP NAME → ID ===
+// 	deptMap := make(map[string]uuid.UUID)
+// 	for _, d := range departments {
+// 		deptMap[strings.ToLower(strings.TrimSpace(d.Name))] = d.ID
+// 	}
+
+// 	roleMap := make(map[string]uuid.UUID)
+// 	for _, r := range roles {
+// 		roleMap[strings.ToLower(strings.TrimSpace(r.Name))] = r.ID
+// 	}
+
+// 	// === PROCESS ROWS ===
+// 	for i, row := range rows[1:] {
+// 		if len(row) < 7 {
+// 			failedRows = append(failedRows, fmt.Sprintf("Row %d: incomplete data", i+2))
+// 			continue
+// 		}
+
+// 		email := strings.TrimSpace(row[0])
+// 		idCard := strings.TrimSpace(row[1])
+// 		fullName := strings.TrimSpace(row[2])
+// 		deptName := strings.ToLower(strings.TrimSpace(row[3]))
+// 		roleName := strings.ToLower(strings.TrimSpace(row[4]))
+// 		employmentStatus := strings.TrimSpace(row[5])
+// 		rawDate := strings.TrimSpace(row[6])
+
+// 		// === VALIDATION ===
+// 		if email == "" || fullName == "" {
+// 			failedRows = append(failedRows, fmt.Sprintf("Row %d: email or full name empty", i+2))
+// 			continue
+// 		}
+
+// 		// === CHECK DEPT NAME EXISTS ===
+// 		deptID, ok := deptMap[deptName]
+// 		if !ok {
+// 			failedRows = append(failedRows,
+// 				fmt.Sprintf("Row %d: unknown department name '%s'", i+2, row[3]))
+// 			continue
+// 		}
+
+// 		// === CHECK ROLE NAME EXISTS ===
+// 		roleID, ok := roleMap[roleName]
+// 		if !ok {
+// 			failedRows = append(failedRows,
+// 				fmt.Sprintf("Row %d: unknown role name '%s'", i+2, row[4]))
+// 			continue
+// 		}
+
+// 		// === PARSE JOINED DATE ===
+// 		joinedDate := ""
+// 		if rawDate != "" {
+// 			if parsed, err := parseExcelDate(rawDate); err == nil {
+// 				joinedDate = parsed
+// 			} else {
+// 				failedRows = append(failedRows, fmt.Sprintf("Row %d: invalid date '%s'", i+2, rawDate))
+// 				continue
+// 			}
+// 		}
+
+// 		// === BUILD REQUEST (NOW USING ID) ===
+// 		req := dto.EmployeeRequest{
+// 			Email:            email,
+// 			IDCardNumber:     &idCard,
+// 			FullName:         fullName,
+// 			DepartmentID:     deptID.String(), // use ID
+// 			RoleID:           roleID.String(), // use ID
+// 			EmploymentStatus: employmentStatus,
+// 			JoinedDate:       joinedDate,
+// 		}
+
+// 		// === CREATE EMPLOYEE ===
+// 		resp, err := s.CreateEmployee(userID, companyProfileID, req, ipAddress)
+// 		if err != nil {
+// 			failedRows = append(failedRows, fmt.Sprintf("Row %d failed: %v", i+2, err))
+// 			continue
+// 		}
+
+// 		if resp != nil {
+// 			successList = append(successList, *resp)
+// 			log.Printf("[INFO] Row %d imported successfully: %s", i+2, email)
+// 		} else {
+// 			failedRows = append(failedRows, fmt.Sprintf("Row %d: returned nil response", i+2))
+// 		}
+// 	}
+
+// 	if err := s.DB.Transaction(func(tx *gorm.DB) error {
+// 		action := fmt.Sprintf("Imported %d employees (failed %d)", len(successList), len(failedRows))
+// 		return utils.LogAction(tx, userID, companyProfileID, action, ipAddress)
+// 	}); err != nil {
+// 		log.Printf("[WARN] Failed to log import action: %v", err)
+// 	}
+
+// 	if len(failedRows) > 0 {
+// 		log.Printf("[WARN] Some rows failed to import:\n%s", strings.Join(failedRows, "\n"))
+// 	}
+
+// 	return successList, nil
+// }
 
 func (s *EmployeeManagementService) sheetExists(f *excelize.File, name string) bool {
 	for _, n := range f.GetSheetList() {
@@ -1078,137 +1172,340 @@ func (s *EmployeeManagementService) sheetExists(f *excelize.File, name string) b
 	return false
 }
 
-func parseExcelDate(dateStr string) (string, error) {
-	if strings.TrimSpace(dateStr) == "" {
-		return "", nil
-	}
+func (s *EmployeeManagementService) ExportEmployees(ctx context.Context, companyProfileID uuid.UUID) (*bytes.Buffer, error) {
 
-	if serial, err := strconv.ParseFloat(dateStr, 64); err == nil {
-		t, err := excelize.ExcelDateToTime(serial, false)
-		if err == nil {
-			return t.Format("02/01/2006"), nil
-		}
-	}
-
-	layouts := []string{
-		"02/01/2006", // dd/mm/yyyy
-		"01/02/2006", // mm/dd/yyyy
-		"2006-01-02", // yyyy-mm-dd
-		"01-02-2006", // mm-dd-yyyy
-		"02-01-2006", // dd-mm-yyyy
-		"01-02-06",   // mm-dd-yy
-		"02-01-06",   // dd-mm-yy
-		"01/02/06",   // mm/dd/yy
-		"02/01/06",   // dd/mm/yy
-	}
-
-	for _, layout := range layouts {
-		if t, err := time.Parse(layout, dateStr); err == nil {
-			return t.Format("02/01/2006"), nil
-		}
-	}
-
-	return "", fmt.Errorf("invalid date format: %s", dateStr)
-}
-
-func (s *EmployeeManagementService) ExportEmployees(companyProfileID uuid.UUID) (*bytes.Buffer, error) {
 	f := excelize.NewFile()
 	sheet := "Employees"
 	f.SetSheetName("Sheet1", sheet)
 
 	headers := []string{
-		"ID Card Number", "Email", "Full Name", "Birth Place", "Birth Date", "Gender",
-		"KTP Number", "NPWP Number", "Marital Status", "BPJS Kesehatan", "BPJS Ketenagakerjaan",
-		"Address", "Phone Number", "Domicile Address", "Emergency Phone", "Last Education",
-		"Employment Status", "Joined Date", "Resign Date", "Status", "Department", "Role",
-		"PKWTT Number", "Blood Type", "Health Status", "Medical Record", "Bank Account Number", "Total Income",
+		"Email", "Picture", "Full Name", "Birth Place", "Birth Date", "Gender",
+		"KTP Number", "NPWP Number", "Marital Status", "Citizenship", "Religion",
+		"Address", "Domicile Address", "Blood Type", "ID Card Number", "Employment Status",
+		"Joined Date", "Resign Date", "Status", "Department", "Role", "Shift",
+		"Phone Number", "Emergency Phone", "Last Education", "Education Institute",
+		"Major", "Graduation Year", "Certification", "Spouse Name", "Children",
+		"BPJS Kesehatan", "BPJS Ketenagakerjaan", "Height", "Weight", "Disease History",
+		"Last Medical Check", "Bank Account Number", "Bank Name", "Bank Account Name",
+		"Tax Status", "Basic Salary", "Allowances", "Total Income",
 	}
 
-	// Set header
 	for i, h := range headers {
-		cell := fmt.Sprintf("%s1", string(rune('A'+i)))
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		f.SetCellValue(sheet, cell, h)
-		style, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+		style, _ := f.NewStyle(&excelize.Style{
+			Font: &excelize.Font{Bold: true},
+		})
 		f.SetCellStyle(sheet, cell, cell, style)
 	}
 
+	// ==============================
+	// ⛔ TANPA Repository
+	// Gunakan Gorm Full Preload
+	// ==============================
+
 	var employees []models.Employee
-	err := s.DB.
+	err := s.DB.WithContext(ctx).
 		Preload("User").
 		Preload("Department").
 		Preload("Role").
+		Preload("EmployeeShifts.Shift").
+		Preload("CompanyProfile").
 		Where("company_profile_id = ?", companyProfileID).
 		Find(&employees).Error
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch employees: %w", err)
 	}
 
+	// ==============================
+	//  Loop isi data baris
+	// ==============================
 	for i, emp := range employees {
 		row := i + 2
-		joinedDate, resignDate, birthDate := "", "", ""
-		if emp.JoinedDate != nil {
-			joinedDate = emp.JoinedDate.Format("02/01/2006")
-		}
-		if emp.ResignDate != nil {
-			resignDate = emp.ResignDate.Format("02/01/2006")
-		}
-		if emp.BirthDate != nil {
-			birthDate = emp.BirthDate.Format("02/01/2006")
-		}
 
-		email := ""
+		email := "-"
 		if emp.User != nil {
 			email = emp.User.Email
 		}
 
-		f.SetCellValue(sheet, fmt.Sprintf("A%d", row), emp.IDCardNumber)
-		f.SetCellValue(sheet, fmt.Sprintf("B%d", row), email)
-		f.SetCellValue(sheet, fmt.Sprintf("C%d", row), emp.FullName)
-		f.SetCellValue(sheet, fmt.Sprintf("D%d", row), emp.BirthPlace)
-		f.SetCellValue(sheet, fmt.Sprintf("E%d", row), birthDate)
-		f.SetCellValue(sheet, fmt.Sprintf("F%d", row), emp.Gender)
-		f.SetCellValue(sheet, fmt.Sprintf("G%d", row), emp.KTPNumber)
-		f.SetCellValue(sheet, fmt.Sprintf("H%d", row), emp.NPWPNumber)
-		f.SetCellValue(sheet, fmt.Sprintf("I%d", row), emp.MaritalStatus)
-		f.SetCellValue(sheet, fmt.Sprintf("J%d", row), emp.BPJSForHealth)
-		f.SetCellValue(sheet, fmt.Sprintf("K%d", row), emp.BPJSForWork)
-		f.SetCellValue(sheet, fmt.Sprintf("L%d", row), emp.Address)
-		f.SetCellValue(sheet, fmt.Sprintf("M%d", row), emp.PhoneNumber)
-		f.SetCellValue(sheet, fmt.Sprintf("N%d", row), emp.DomicileAddress)
-		f.SetCellValue(sheet, fmt.Sprintf("O%d", row), emp.EmergencyPhone)
-		f.SetCellValue(sheet, fmt.Sprintf("P%d", row), emp.LastEducation)
-		f.SetCellValue(sheet, fmt.Sprintf("Q%d", row), emp.EmploymentStatus)
-		f.SetCellValue(sheet, fmt.Sprintf("R%d", row), joinedDate)
-		f.SetCellValue(sheet, fmt.Sprintf("S%d", row), resignDate)
-		f.SetCellValue(sheet, fmt.Sprintf("T%d", row), emp.Status)
+		deptName, roleName, shiftName := "-", "-", "-"
+
 		if emp.Department != nil {
-			f.SetCellValue(sheet, fmt.Sprintf("U%d", row), emp.Department.Name)
+			deptName = emp.Department.Name
 		}
+
 		if emp.Role != nil {
-			f.SetCellValue(sheet, fmt.Sprintf("V%d", row), emp.Role.Name)
+			roleName = emp.Role.Name
 		}
-		f.SetCellValue(sheet, fmt.Sprintf("W%d", row), emp.PKWTTNumber)
-		f.SetCellValue(sheet, fmt.Sprintf("X%d", row), emp.BloodType)
-		f.SetCellValue(sheet, fmt.Sprintf("Y%d", row), emp.HealthStatus)
-		f.SetCellValue(sheet, fmt.Sprintf("Z%d", row), emp.MedicalRecord)
-		f.SetCellValue(sheet, fmt.Sprintf("AA%d", row), emp.BankAccountNumber)
-		f.SetCellValue(sheet, fmt.Sprintf("AB%d", row), emp.TotalIncome)
+
+		if len(emp.EmployeeShifts) > 0 && emp.EmployeeShifts[0].Shift != nil {
+			shiftName = emp.EmployeeShifts[0].Shift.ShiftName
+		}
+
+		// ===========================================
+		// Format tanggal
+		// ===========================================
+		birthDate := ""
+		if emp.BirthDate != nil {
+			birthDate = helpers.DateFormat(*emp.BirthDate)
+		}
+		joinedDate := ""
+		if emp.JoinedDate != nil {
+			joinedDate = helpers.DateFormat(*emp.JoinedDate)
+		}
+		resignDate := ""
+		if emp.ResignDate != nil {
+			resignDate = helpers.DateFormat(*emp.ResignDate)
+		}
+		lastMedicalCheck := ""
+		if emp.LastMedicalCheck != nil {
+			lastMedicalCheck = helpers.DateFormat(*emp.LastMedicalCheck)
+		}
+
+		// ==============================
+		// Convert JSON StringField
+		// ==============================
+		certificationStr := "[]"
+		childrenStr := "[]"
+
+		if emp.Certification != nil && len(*emp.Certification) > 0 {
+			certificationStr = string(*emp.Certification)
+		}
+		if emp.Children != nil && len(*emp.Children) > 0 {
+			childrenStr = string(*emp.Children)
+		}
+
+		data := []interface{}{
+			email, emp.Picture, emp.FullName, emp.BirthPlace, birthDate, emp.Gender,
+			emp.KTPNumber, emp.NPWPNumber, emp.MaritalStatus, emp.Citizenship, emp.Religion,
+			emp.Address, emp.DomicileAddress, emp.BloodType, emp.IDCardNumber, emp.EmploymentStatus,
+			joinedDate, resignDate, emp.Status, deptName, roleName, shiftName,
+			emp.PhoneNumber, emp.EmergencyPhone, emp.LastEducation, emp.EducationInstitute,
+			emp.Major, emp.GraduationYear, certificationStr, emp.SpouseName, childrenStr,
+			emp.BPJSForHealth, emp.BPJSForWork, emp.Height, emp.Weight, emp.DiseaseHistory,
+			lastMedicalCheck, emp.BankAccountNumber, emp.BankName,
+			emp.BankAccountName, emp.TaxStatus, emp.BasicSalary, emp.Allowances, emp.TotalIncome,
+		}
+
+		for j, val := range data {
+			cell, _ := excelize.CoordinatesToCellName(j+1, row)
+			f.SetCellValue(sheet, cell, val)
+		}
 	}
 
+	// Set auto width
 	for i := range headers {
-		col := string(rune('A' + i))
-		f.SetColWidth(sheet, col, col, 25)
+		col, _ := excelize.ColumnNumberToName(i + 1)
+		f.SetColWidth(sheet, col, col, 20)
 	}
 
 	buf := new(bytes.Buffer)
 	if err := f.Write(buf); err != nil {
-		return nil, fmt.Errorf("failed to write Excel file: %w", err)
+		return nil, fmt.Errorf("failed to write excel: %w", err)
 	}
 
 	return buf, nil
 }
 
-func (s *EmployeeManagementService) SearchEmployees(userID, employeeID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error) {
+// func (s *EmployeeManagementService) ExportEmployees(companyProfileID uuid.UUID) (*bytes.Buffer, error) {
+// 	f := excelize.NewFile()
+// 	sheet := "Employees"
+// 	f.SetSheetName("Sheet1", sheet)
+
+// 	headers := []string{
+// 		"Email",
+// 		"Picture",
+// 		"Full Name",
+// 		"Birth Place",
+// 		"Birth Date",
+// 		"Gender",
+// 		"KTP Number",
+// 		"NPWP Number",
+// 		"Marital Status",
+// 		"Citizenship",
+// 		"Religion",
+// 		"Address",
+// 		"Domicile Address",
+// 		"Blood Type",
+
+// 		"ID Card Number",
+// 		"Employment Status",
+// 		"Joined Date",
+// 		"Resign Date",
+// 		"Status",
+// 		"Department",
+// 		"Role",
+// 		"Shift",
+
+// 		"Phone Number",
+// 		"Emergency Phone",
+
+// 		"Last Education",
+// 		"Education Institute",
+// 		"Major",
+// 		"Graduation Year",
+// 		"Certification",
+
+// 		"Spouse Name",
+// 		"Children",
+
+// 		"BPJS Kesehatan",
+// 		"BPJS Ketenagakerjaan",
+// 		"Height",
+// 		"Weight",
+// 		"Disease History",
+// 		"Last Medical Check",
+
+// 		"Bank Account Number",
+// 		"Bank Name",
+// 		"Bank Account Name",
+// 		"Tax Status",
+// 		"Basic Salary",
+// 		"Allowances",
+// 		"Total Income",
+// 	}
+
+// 	for i, h := range headers {
+// 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+// 		f.SetCellValue(sheet, cell, h)
+// 		style, _ := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+// 		f.SetCellStyle(sheet, cell, cell, style)
+// 	}
+
+// 	var employees []models.Employee
+// 	err := s.DB.
+// 		Preload("User").
+// 		Preload("Department").
+// 		Preload("Role").
+// 		Preload("EmployeeShifts.Shift", "employee_shifts.is_active = ?", true).
+// 		Where("company_profile_id = ?", companyProfileID).
+// 		Find(&employees).Error
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to fetch employees: %w", err)
+// 	}
+
+// 	for i, emp := range employees {
+// 		row := i + 2
+
+// 		email := ""
+// 		if emp.User != nil {
+// 			email = emp.User.Email
+// 		}
+
+// 		deptName, roleName, shiftName := "-", "-", "-"
+// 		if emp.Department != nil {
+// 			deptName = emp.Department.Name
+// 		}
+// 		if emp.Role != nil {
+// 			roleName = emp.Role.Name
+// 		}
+// 		if len(emp.EmployeeShifts) > 0 && emp.EmployeeShifts[0].Shift != nil {
+// 			shiftName = emp.EmployeeShifts[0].Shift.ShiftName
+// 		}
+
+// 		joinedDate := ""
+// 		if emp.JoinedDate != nil {
+// 			joinedDate = helpers.DateFormat(*emp.JoinedDate)
+// 		}
+// 		resignDate := ""
+// 		if emp.ResignDate != nil {
+// 			resignDate = helpers.DateFormat(*emp.ResignDate)
+// 		}
+// 		birthDate := ""
+// 		if emp.BirthDate != nil {
+// 			birthDate = helpers.DateFormat(*emp.BirthDate)
+// 		}
+
+// 		certificationStr := "-"
+// 		if emp.Certification != nil {
+// 			certificationStr = string(*emp.Certification)
+// 			if certificationStr == "" {
+// 				certificationStr = "[]"
+// 			}
+// 		}
+
+// 		childrenStr := "-"
+// 		if emp.Children != nil {
+// 			childrenStr = string(*emp.Children)
+// 			if childrenStr == "" {
+// 				childrenStr = "[]"
+// 			}
+// 		}
+
+// 		data := []interface{}{
+// 			email,
+// 			emp.Picture,
+// 			emp.FullName,
+// 			emp.BirthPlace,
+// 			birthDate,
+// 			emp.Gender,
+// 			emp.KTPNumber,
+// 			emp.NPWPNumber,
+// 			emp.MaritalStatus,
+// 			emp.Citizenship,
+// 			emp.Religion,
+// 			emp.Address,
+// 			emp.DomicileAddress,
+// 			emp.BloodType,
+
+// 			emp.IDCardNumber,
+// 			emp.EmploymentStatus,
+// 			joinedDate,
+// 			resignDate,
+// 			emp.Status,
+// 			deptName,
+// 			roleName,
+// 			shiftName,
+
+// 			emp.PhoneNumber,
+// 			emp.EmergencyPhone,
+
+// 			emp.LastEducation,
+// 			emp.EducationInstitute,
+// 			emp.Major,
+// 			emp.GraduationYear,
+// 			certificationStr,
+
+// 			emp.SpouseName,
+// 			childrenStr,
+
+// 			emp.BPJSForHealth,
+// 			emp.BPJSForWork,
+// 			emp.Height,
+// 			emp.Weight,
+// 			emp.DiseaseHistory,
+// 			emp.LastMedicalCheck,
+
+// 			emp.BankAccountNumber,
+// 			emp.BankName,
+// 			emp.BankAccountName,
+// 			emp.TaxStatus,
+// 			emp.BasicSalary,
+// 			emp.Allowances,
+// 			emp.TotalIncome,
+// 		}
+
+// 		for j, val := range data {
+// 			cell, _ := excelize.CoordinatesToCellName(j+1, row)
+// 			f.SetCellValue(sheet, cell, val)
+// 		}
+// 	}
+
+// 	for i := range headers {
+// 		col, _ := excelize.ColumnNumberToName(i + 1)
+// 		f.SetColWidth(sheet, col, col, 20)
+// 	}
+
+// 	buf := new(bytes.Buffer)
+// 	if err := f.Write(buf); err != nil {
+// 		return nil, fmt.Errorf("failed to write Excel file: %w", err)
+// 	}
+
+// 	return buf, nil
+// }
+
+func (s *EmployeeManagementService) SearchEmployees(userID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error) {
 
 	var employees []models.Employee
 
@@ -1225,17 +1522,16 @@ func (s *EmployeeManagementService) SearchEmployees(userID, employeeID, companyP
 
 	if strings.TrimSpace(searchQuery) != "" {
 		p := "%" + strings.ToLower(strings.TrimSpace(searchQuery)) + "%"
+
 		query = query.Where(`
-			LOWER(employees.full_name) LIKE ? OR
-			LOWER(users.email) LIKE ? OR
-			LOWER(departments.name) LIKE ? OR
-			LOWER(roles.name) LIKE ? OR
-			LOWER(employees.status) LIKE ? OR
-			LOWER(employees.employment_status) LIKE ? OR
-			LOWER(employees.phone_number::text) LIKE ? OR
-			LOWER(employees.pkwtt_number::text) LIKE ?`,
-			p, p, p, p, p, p, p, p,
-		)
+            LOWER(employees.full_name) LIKE ? OR
+            LOWER(users.email) LIKE ? OR
+            LOWER(departments.name) LIKE ? OR
+            LOWER(roles.name) LIKE ? OR
+            LOWER(employees.status) LIKE ? OR
+            LOWER(employees.employment_status) LIKE ? OR
+            LOWER(COALESCE(employees.phone_number, '')) LIKE ?
+        `, p, p, p, p, p, p, p)
 	}
 
 	if err := query.Find(&employees).Error; err != nil {
@@ -1243,7 +1539,10 @@ func (s *EmployeeManagementService) SearchEmployees(userID, employeeID, companyP
 	}
 
 	var payloads []dto.EmployeePayload
+
 	for _, emp := range employees {
+
+		// ===== USER =====
 		email := ""
 		isVerified := false
 		if emp.User != nil {
@@ -1251,51 +1550,43 @@ func (s *EmployeeManagementService) SearchEmployees(userID, employeeID, companyP
 			isVerified = emp.User.IsVerified
 		}
 
-		deptID, deptName := "", ""
+		// ===== DEPARTMENT =====
+		deptName := ""
 		if emp.Department != nil {
-			deptID = emp.Department.ID.String()
 			deptName = emp.Department.Name
-		} else if emp.DepartmentID != nil {
-			deptID = emp.DepartmentID.String()
 		}
 
-		roleID, roleName := "", ""
+		// ===== ROLE =====
+		roleName := ""
 		if emp.Role != nil {
-			roleID = emp.Role.ID.String()
 			roleName = emp.Role.Name
-		} else if emp.RoleID != uuid.Nil {
-			roleID = emp.RoleID.String()
 		}
 
-		pkwtt := ""
-		if emp.PKWTTNumber != nil {
-			pkwtt = *emp.PKWTTNumber
-		}
-
+		// ===== JOINED DATE =====
 		joinedDate := ""
 		if emp.JoinedDate != nil {
-			joinedDate = emp.JoinedDate.Format("02/01/2006")
+			joinedDate = emp.JoinedDate.Format("2006-01-02")
 		}
 
-		phone := ""
-		if emp.PhoneNumber != nil {
-			phone = *emp.PhoneNumber
-		}
+		// ===== PHONE =====
+		phone := helpers.DerefString(emp.PhoneNumber)
 
-		picture := ""
-		if emp.Picture != nil {
-			picture = *emp.Picture
-		}
+		// ===== PICTURE =====
+		picture := helpers.DerefString(emp.Picture)
 
-		var shiftDTO *dto.ShiftDataPayload
+		// ===== SHIFT =====
+		var shiftDTO *dto.ShiftInfo
+
 		if len(emp.EmployeeShifts) > 0 {
 			var chosen *models.EmployeeShift
+
 			for i := range emp.EmployeeShifts {
 				if emp.EmployeeShifts[i].IsActive && emp.EmployeeShifts[i].Shift != nil {
 					chosen = &emp.EmployeeShifts[i]
 					break
 				}
 			}
+
 			if chosen == nil {
 				for i := range emp.EmployeeShifts {
 					if emp.EmployeeShifts[i].Shift != nil {
@@ -1304,49 +1595,44 @@ func (s *EmployeeManagementService) SearchEmployees(userID, employeeID, companyP
 					}
 				}
 			}
+
 			if chosen != nil && chosen.Shift != nil {
-				shiftDTO = &dto.ShiftDataPayload{
+
+				// Decode DayOfWeek JSON
+				var dayOfWeek []int
+				if chosen.Shift.DayOfWeek != nil {
+					_ = json.Unmarshal(chosen.Shift.DayOfWeek, &dayOfWeek)
+				}
+
+				shiftDTO = &dto.ShiftInfo{
 					ID:        chosen.Shift.ID.String(),
-					Name:      chosen.Shift.ShiftName,
-					StartTime: chosen.Shift.StartTime,
-					EndTime:   chosen.Shift.EndTime,
+					ShiftName: chosen.Shift.ShiftName,
+					ShiftTime: fmt.Sprintf("%s - %s", chosen.Shift.StartTime, chosen.Shift.EndTime),
+					DayOfWeek: dayOfWeek,
 				}
 			}
 		}
 
-		payload := dto.EmployeePayload{
+		payloads = append(payloads, dto.EmployeePayload{
 			ID:               emp.ID.String(),
-			UserID:           emp.UserID.String(),
-			CompanyProfileID: companyProfileID.String(),
+			CompanyName:      emp.CompanyProfile.Name,
 			Email:            email,
 			IsVerified:       isVerified,
-			IDCardNumber:     derefString(emp.IDCardNumber),
+			IDCardNumber:     helpers.DerefString(emp.IDCardNumber),
 			FullName:         emp.FullName,
-			DepartmentID:     deptID,
 			DepartmentName:   deptName,
-			RoleID:           roleID,
 			RoleName:         roleName,
 			EmploymentStatus: emp.EmploymentStatus,
-			PKWTTNumber:      pkwtt,
 			JoinedDate:       joinedDate,
 			Status:           emp.Status,
 			PhoneNumber:      phone,
 			Picture:          picture,
 			Shifts:           shiftDTO,
-		}
-
-		payloads = append(payloads, payload)
+		})
 	}
 
 	return &dto.DataEmployee{
 		Count: len(payloads),
 		Data:  payloads,
 	}, nil
-}
-
-func derefString(ptr *string) string {
-	if ptr != nil {
-		return *ptr
-	}
-	return ""
 }

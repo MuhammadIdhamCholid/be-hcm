@@ -47,6 +47,8 @@ type Config struct {
 	ResetPasswordBaseURL string
 
 	FirebasePath string
+
+	DefaultUserPassword string
 }
 
 var Cfg Config
@@ -103,6 +105,8 @@ func LoadConfig(envFilePath ...string) {
 		ResetPasswordBaseURL: viper.GetString("RESET_PASSWORD_BASE_URL"),
 
 		FirebasePath: viper.GetString("FIREBASE_PATH_FILE"),
+
+		DefaultUserPassword: viper.GetString("DEFAULT_USER_PASSWORD"),
 	}
 
 	if Cfg.JwtSecret == "" {

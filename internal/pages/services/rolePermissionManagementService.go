@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"humadify/internal/dto"
 	"humadify/internal/models"
+	"humadify/internal/utils"
 	"log"
 	"time"
 
@@ -15,11 +16,11 @@ import (
 )
 
 type RolePermissionServiceInterface interface {
-	LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error
+	GetPermissionsForUser(ctx context.Context, user *models.User) ([]dto.PermissionInfo, error)
 
-	CreateRoleWithPermission(userID, employeeID, companyProfileID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error)
-	UpdateRoleWithPermission(userID, employeeID, companyProfileID, roleID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error)
-	DeleteRoleWithPermission(userID, employeeID, companyProfileID, roleID uuid.UUID, ipAddress string) error
+	CreateRoleWithPermission(userID, companyProfileID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error)
+	UpdateRoleWithPermission(userID, companyProfileID, roleID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error)
+	DeleteRoleWithPermission(userID, companyProfileID, roleID uuid.UUID, ipAddress string) error
 
 	DetailRoleAndPermission(ctx context.Context, companyProfileID, roleID uuid.UUID) (*dto.RolePermissionPayload, error)
 	DataRoleAndPermission(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataRoleAndPermission, error)
@@ -38,104 +39,143 @@ func NewRoleAndPermissionService(db *gorm.DB, enforcer *casbin.Enforcer) RolePer
 	}
 }
 
-func (s *RoleAndPermissionService) LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error {
-	var employee models.Employee
-	var employeeName string
-
-	if err := tx.First(&employee, "user_id = ?", userID).Error; err == nil {
-		employeeName = employee.FullName
-	} else {
-		employeeName = "New User"
+func (s *RoleAndPermissionService) GetPermissionsForUser(ctx context.Context, user *models.User) ([]dto.PermissionInfo, error) {
+	if user == nil || len(user.Employees) == 0 {
+		return []dto.PermissionInfo{}, nil
 	}
 
-	logEntry := models.LogAction{
-		ID:               uuid.New(),
-		UserID:           &userID,
-		CompanyProfileID: &companyProfileID,
-		Action:           fmt.Sprintf("%s by %s", action, employeeName),
-		IPAddress:        ipAddress,
-		DateTime:         time.Now(),
+	emp := user.Employees[0]
+	if emp.RoleID == uuid.Nil {
+		return []dto.PermissionInfo{}, nil
 	}
 
-	if err := tx.Create(&logEntry).Error; err != nil {
-		return fmt.Errorf("failed to create log entry: %w", err)
+	companyID := emp.CompanyProfileID
+
+	var role models.Role
+	if err := s.DB.WithContext(ctx).
+		Preload("Permissions").
+		Where("id = ? AND company_profile_id = ?", emp.RoleID, companyID).
+		First(&role).Error; err != nil {
+
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return []dto.PermissionInfo{}, nil
+		}
+		return nil, fmt.Errorf("failed fetching role: %w", err)
 	}
 
-	return nil
+	perms := make([]dto.PermissionInfo, 0, len(role.Permissions))
+
+	for _, p := range role.Permissions {
+		perms = append(perms, dto.PermissionInfo{
+			ID:       p.ID.String(),
+			Name:     p.Name,
+			Action:   p.Action,
+			Resource: p.Resource,
+		})
+	}
+
+	return perms, nil
 }
 
-func (s *RoleAndPermissionService) CreateRoleWithPermission(userID, employeeID, companyProfileID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error) {
+func (s *RoleAndPermissionService) CreateRoleWithPermission(
+	userID, companyProfileID uuid.UUID,
+	req dto.RolePermissionRequest,
+	ipAddress string,
+) (*dto.RolePermissionPayload, error) {
+
+	if req.Name == "" {
+		return nil, fmt.Errorf("role name is required")
+	}
+	if len(req.PermissionsIDs) == 0 {
+		return nil, fmt.Errorf("at least one permission is required")
+	}
 
 	var resp *dto.RolePermissionPayload
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		if req.Name == "" {
-			return fmt.Errorf("role name is required")
+
+		// ---------------------------------------------------------
+		// 1. Cek role duplicate di company yang sama
+		// ---------------------------------------------------------
+		var existing []models.Role
+		if err := tx.Where("company_profile_id = ?", companyProfileID).Find(&existing).Error; err != nil {
+			return fmt.Errorf("failed to fetch existing roles: %w", err)
 		}
-		if len(req.PermissionsIDs) == 0 {
-			return fmt.Errorf("at least one permission is required")
+		for _, r := range existing {
+			if r.Name == req.Name {
+				return fmt.Errorf("role with the same name already exists")
+			}
 		}
 
-		var existing models.Role
-		if err := tx.Where("name = ? AND company_profile_id = ?", req.Name, companyProfileID).First(&existing).Error; err == nil {
-			return fmt.Errorf("role with the same name already exists")
-		}
-
-		role := models.Role{
+		// ---------------------------------------------------------
+		// 2. Create Role
+		// ---------------------------------------------------------
+		role := &models.Role{
 			ID:               uuid.New(),
 			Name:             req.Name,
 			Description:      req.Description,
 			CompanyProfileID: companyProfileID,
 			CreatedAt:        time.Now(),
-			UpdatedAt:        time.Now(),
 		}
-		if err := tx.Create(&role).Error; err != nil {
+
+		if err := tx.Create(role).Error; err != nil {
 			return fmt.Errorf("failed to create role: %w", err)
 		}
 
+		// ---------------------------------------------------------
+		// 3. Validate permissions & fetch dari DB
+		// ---------------------------------------------------------
 		var permissionUUIDs []uuid.UUID
 		for _, idStr := range req.PermissionsIDs {
-			uid, err := uuid.Parse(idStr)
+			pid, err := uuid.Parse(idStr)
 			if err != nil {
-				return fmt.Errorf("invalid permission ID format: %s", idStr)
+				return fmt.Errorf("invalid permission ID: %s", idStr)
 			}
-			permissionUUIDs = append(permissionUUIDs, uid)
+			permissionUUIDs = append(permissionUUIDs, pid)
 		}
 
+		// ambil semua permission yg sesuai
 		var permissions []models.Permission
-		if err := tx.
-			Where("id IN ? AND company_profile_id = ?", permissionUUIDs, companyProfileID).
+		if err := tx.Where("id IN ? AND company_profile_id = ?", permissionUUIDs, companyProfileID).
 			Find(&permissions).Error; err != nil {
-			return fmt.Errorf("failed to find permissions: %w", err)
+
+			return fmt.Errorf("failed to fetch permissions: %w", err)
 		}
 
-		if len(permissions) == 0 {
-			log.Printf("No permissions found for IDs: %+v (company: %s)", permissionUUIDs, companyProfileID)
-			return fmt.Errorf("at least one permission is required")
-		}
 		if len(permissions) != len(permissionUUIDs) {
-			log.Printf("Some permissions not found. Expected %d, found %d", len(permissionUUIDs), len(permissions))
-			return fmt.Errorf("some permissions were not found for this company")
+			return fmt.Errorf("one or more permissions are invalid for this company")
 		}
 
-		if err := tx.Model(&role).Association("Permissions").Replace(&permissions); err != nil {
-			return fmt.Errorf("failed to assign permissions to role: %w", err)
+		// ---------------------------------------------------------
+		// 4. Assign Permission → Role (GORM Many2Many)
+		// ---------------------------------------------------------
+		if err := tx.Model(role).Association("Permissions").Replace(permissions); err != nil {
+			return fmt.Errorf("failed to assign permissions: %w", err)
 		}
 
-		domain := fmt.Sprintf("company:%s", companyProfileID)
+		// ---------------------------------------------------------
+		// 5. Tambahkan policy Casbin
+		// ---------------------------------------------------------
 		roleKey := fmt.Sprintf("role:%s_%s", role.Name, companyProfileID)
+		domain := fmt.Sprintf("company:%s", companyProfileID)
 
 		for _, p := range permissions {
 			if _, err := s.Enforcer.AddPolicy(roleKey, domain, p.Resource, p.Action); err != nil {
-				log.Printf("[WARN] Failed to add policy for role %s: %v", roleKey, err)
+				log.Printf("[WARN] Failed Policy for %s: %v", roleKey, err)
 			}
 		}
 		_ = s.Enforcer.SavePolicy()
 
-		if err := s.LogAction(tx, userID, companyProfileID, "create role with permissions", ipAddress); err != nil {
+		// ---------------------------------------------------------
+		// 6. Log Action
+		// ---------------------------------------------------------
+		if err := utils.LogAction(tx, userID, companyProfileID, "create role with permissions", ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
+		// ---------------------------------------------------------
+		// 7. Build Response
+		// ---------------------------------------------------------
 		var permInfos []dto.PermissionInfo
 		for _, p := range permissions {
 			permInfos = append(permInfos, dto.PermissionInfo{
@@ -159,26 +199,35 @@ func (s *RoleAndPermissionService) CreateRoleWithPermission(userID, employeeID, 
 	if err != nil {
 		return nil, err
 	}
+
 	return resp, nil
 }
 
-func (s *RoleAndPermissionService) UpdateRoleWithPermission(userID, employeeID, companyProfileID, roleID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error) {
+func (s *RoleAndPermissionService) UpdateRoleWithPermission(userID, companyProfileID, roleID uuid.UUID, req dto.RolePermissionRequest, ipAddress string) (*dto.RolePermissionPayload, error) {
+
+	if req.Name == "" {
+		return nil, fmt.Errorf("role name is required")
+	}
+	if len(req.PermissionsIDs) == 0 {
+		return nil, fmt.Errorf("at least one permission is required")
+	}
 
 	var resp *dto.RolePermissionPayload
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
+
+		// ================================
+		// 🔍 1. Ambil role
+		// ================================
 		var role models.Role
-		if err := tx.Where("id = ? AND company_profile_id = ?", roleID, companyProfileID).First(&role).Error; err != nil {
-			return fmt.Errorf("role not found or does not belong to this company")
+		if err := tx.Where("id = ? AND company_profile_id = ?", roleID, companyProfileID).
+			First(&role).Error; err != nil {
+			return fmt.Errorf("role not found: %w", err)
 		}
 
-		if req.Name == "" {
-			return fmt.Errorf("role name is required")
-		}
-		if len(req.PermissionsIDs) == 0 {
-			return fmt.Errorf("at least one permission is required")
-		}
-
+		// ================================
+		// ✏️ 2. Update field role
+		// ================================
 		role.Name = req.Name
 		role.Description = req.Description
 		role.UpdatedAt = time.Now()
@@ -187,50 +236,63 @@ func (s *RoleAndPermissionService) UpdateRoleWithPermission(userID, employeeID, 
 			return fmt.Errorf("failed to update role: %w", err)
 		}
 
-		var permissionUUIDs []uuid.UUID
-		for _, idStr := range req.PermissionsIDs {
-			uid, err := uuid.Parse(idStr)
-			if err != nil {
-				return fmt.Errorf("invalid permission ID format: %s", idStr)
-			}
-			permissionUUIDs = append(permissionUUIDs, uid)
-		}
-
+		// ================================
+		// 🔍 3. Ambil permission dari DB
+		// ================================
 		var permissions []models.Permission
-		if err := tx.
-			Where("id IN ? AND company_profile_id = ?", permissionUUIDs, companyProfileID).
-			Find(&permissions).Error; err != nil {
-			return fmt.Errorf("failed to find permissions: %w", err)
+
+		for _, pidStr := range req.PermissionsIDs {
+			pid, err := uuid.Parse(pidStr)
+			if err != nil {
+				return fmt.Errorf("invalid permission ID: %s", pidStr)
+			}
+
+			var perm models.Permission
+			if err := tx.Where("id = ? AND company_profile_id = ?", pid, companyProfileID).
+				First(&perm).Error; err != nil {
+				return fmt.Errorf("permission not found: %s", pidStr)
+			}
+
+			permissions = append(permissions, perm)
 		}
 
 		if len(permissions) == 0 {
-			log.Printf("⚠️ No permissions found for IDs: %+v (company: %s)", permissionUUIDs, companyProfileID)
-			return fmt.Errorf("at least one permission is required")
-		}
-		if len(permissions) != len(permissionUUIDs) {
-			log.Printf("⚠️ Some permissions not found. Expected %d, found %d", len(permissionUUIDs), len(permissions))
-			return fmt.Errorf("some permissions were not found for this company")
+			return fmt.Errorf("at least one valid permission is required")
 		}
 
+		// ================================
+		// 🔗 4. Replace permission role
+		// ================================
 		if err := tx.Model(&role).Association("Permissions").Replace(&permissions); err != nil {
-			return fmt.Errorf("failed to replace permissions: %w", err)
+			return fmt.Errorf("failed to assign permissions to role: %w", err)
 		}
 
+		// ================================
+		// 🛡️ 5. Update Casbin Policy
+		// ================================
 		domain := fmt.Sprintf("company:%s", companyProfileID)
 		roleKey := fmt.Sprintf("role:%s_%s", role.Name, companyProfileID)
 
 		s.Enforcer.RemoveFilteredPolicy(0, roleKey, domain)
+
 		for _, p := range permissions {
-			if _, err := s.Enforcer.AddPolicy(roleKey, domain, p.Resource, p.Action); err != nil {
-				log.Printf("[WARN] Failed to add updated policy for role %s: %v", roleKey, err)
+			_, err := s.Enforcer.AddPolicy(roleKey, domain, p.Resource, p.Action)
+			if err != nil {
+				log.Printf("[WARN] failed to add updated policy for role %s: %v", roleKey, err)
 			}
 		}
+
 		_ = s.Enforcer.SavePolicy()
 
-		if err := s.LogAction(tx, userID, companyProfileID, "update role with permissions", ipAddress); err != nil {
+		// ================================
+		// 📝 6. Logging
+		// ================================
+		if err := utils.LogAction(tx, userID, companyProfileID, "update role with permissions", ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
+		// ================================
+		// 📦 7. Response
 		var permInfos []dto.PermissionInfo
 		for _, p := range permissions {
 			permInfos = append(permInfos, dto.PermissionInfo{
@@ -254,33 +316,62 @@ func (s *RoleAndPermissionService) UpdateRoleWithPermission(userID, employeeID, 
 	if err != nil {
 		return nil, err
 	}
+
 	return resp, nil
 }
 
-func (s *RoleAndPermissionService) DeleteRoleWithPermission(userID, employeeID, companyProfileID, roleID uuid.UUID, ipAddress string) error {
+func (s *RoleAndPermissionService) DeleteRoleWithPermission(userID, companyProfileID, roleID uuid.UUID, ipAddress string) error {
+
 	return s.DB.Transaction(func(tx *gorm.DB) error {
+
+		// ================================
+		// 1. Ambil role langsung dari DB
+		// ================================
 		var role models.Role
-		if err := tx.Preload("Permissions").Where("id = ? AND company_profile_id = ?", roleID, companyProfileID).First(&role).Error; err != nil {
-			return fmt.Errorf("role not found or does not belong to this company")
+		if err := tx.Where("id = ? AND company_profile_id = ?", roleID, companyProfileID).
+			First(&role).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("role not found or does not belong to this company")
+			}
+			return fmt.Errorf("failed to fetch role: %w", err)
 		}
 
+		// =============================================
+		// 2. Hapus semua permission relasi (join table)
+		// =============================================
 		if err := tx.Model(&role).Association("Permissions").Clear(); err != nil {
 			return fmt.Errorf("failed to clear role permissions: %w", err)
 		}
 
+		// =============================================
+		// 3. Hapus policy dari Casbin
+		// =============================================
 		domain := fmt.Sprintf("company:%s", companyProfileID)
 		roleKey := fmt.Sprintf("role:%s_%s", role.Name, companyProfileID)
+
+		// hapus semua rule casbin berdasarkan roleKey
 		s.Enforcer.RemoveFilteredPolicy(0, roleKey, domain)
 		_ = s.Enforcer.SavePolicy()
 
+		// =============================================
+		// 4. Delete role langsung dengan GORM
+		// =============================================
 		if err := tx.Delete(&role).Error; err != nil {
 			return fmt.Errorf("failed to delete role: %w", err)
 		}
 
+		// =============================================
+		// 5. Logging (jika employee ditemukan)
+		// =============================================
 		var employee models.Employee
-		if err := tx.Where("user_id = ? AND company_profile_id = ?", userID, companyProfileID).First(&employee).Error; err == nil {
-			if err := s.LogAction(tx, userID, companyProfileID, "delete role with permissions", ipAddress); err != nil {
-				log.Printf("[WARN] Failed to log action for delete role: %v", err)
+		if err := tx.Where(
+			"user_id = ? AND company_profile_id = ?",
+			userID, companyProfileID,
+		).First(&employee).Error; err == nil {
+
+			if err := utils.LogAction(tx, userID, companyProfileID,
+				"delete role with permissions", ipAddress); err != nil {
+				log.Printf("[WARN] Failed to log action: %v", err)
 			}
 		}
 
@@ -288,9 +379,14 @@ func (s *RoleAndPermissionService) DeleteRoleWithPermission(userID, employeeID, 
 	})
 }
 
-func (s *RoleAndPermissionService) DetailRoleAndPermission(ctx context.Context, companyProfileID, roleID uuid.UUID) (*dto.RolePermissionPayload, error) {
+func (s *RoleAndPermissionService) DetailRoleAndPermission(
+	ctx context.Context,
+	companyProfileID, roleID uuid.UUID,
+) (*dto.RolePermissionPayload, error) {
+
 	var role models.Role
 
+	// Ambil role langsung dari DB + preload permissions
 	if err := s.DB.WithContext(ctx).
 		Preload("Permissions").
 		Where("id = ? AND company_profile_id = ?", roleID, companyProfileID).
@@ -302,15 +398,9 @@ func (s *RoleAndPermissionService) DetailRoleAndPermission(ctx context.Context, 
 		return nil, fmt.Errorf("failed to fetch role: %w", err)
 	}
 
-	rolePayload := dto.RolePermissionPayload{
-		ID:          role.ID.String(),
-		Name:        role.Name,
-		Description: role.Description,
-		Permissions: make([]dto.PermissionInfo, 0, len(role.Permissions)),
-	}
-
+	permInfos := make([]dto.PermissionInfo, 0, len(role.Permissions))
 	for _, perm := range role.Permissions {
-		rolePayload.Permissions = append(rolePayload.Permissions, dto.PermissionInfo{
+		permInfos = append(permInfos, dto.PermissionInfo{
 			ID:       perm.ID.String(),
 			Name:     perm.Name,
 			Action:   perm.Action,
@@ -318,16 +408,27 @@ func (s *RoleAndPermissionService) DetailRoleAndPermission(ctx context.Context, 
 		})
 	}
 
-	return &rolePayload, nil
+	return &dto.RolePermissionPayload{
+		ID:          role.ID.String(),
+		Name:        role.Name,
+		Description: role.Description,
+		Permissions: permInfos,
+	}, nil
 }
 
-func (s *RoleAndPermissionService) DataRoleAndPermission(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataRoleAndPermission, error) {
+func (s *RoleAndPermissionService) DataRoleAndPermission(
+	ctx context.Context,
+	companyProfileID uuid.UUID,
+) (*dto.DataRoleAndPermission, error) {
+
 	var roles []models.Role
 
+	// Ambil semua role + preload permissions
 	if err := s.DB.WithContext(ctx).
 		Preload("Permissions").
 		Where("company_profile_id = ?", companyProfileID).
 		Find(&roles).Error; err != nil {
+
 		return nil, fmt.Errorf("failed to fetch roles: %w", err)
 	}
 
@@ -338,9 +439,11 @@ func (s *RoleAndPermissionService) DataRoleAndPermission(ctx context.Context, co
 		}, nil
 	}
 
-	rolePayloads := make([]dto.RolePermissionPayload, 0, len(roles))
+	rp := make([]dto.RolePermissionPayload, 0, len(roles))
+
 	for _, r := range roles {
 		permInfos := make([]dto.PermissionInfo, 0, len(r.Permissions))
+
 		for _, p := range r.Permissions {
 			permInfos = append(permInfos, dto.PermissionInfo{
 				ID:       p.ID.String(),
@@ -350,7 +453,7 @@ func (s *RoleAndPermissionService) DataRoleAndPermission(ctx context.Context, co
 			})
 		}
 
-		rolePayloads = append(rolePayloads, dto.RolePermissionPayload{
+		rp = append(rp, dto.RolePermissionPayload{
 			ID:          r.ID.String(),
 			Name:        r.Name,
 			Description: r.Description,
@@ -359,34 +462,39 @@ func (s *RoleAndPermissionService) DataRoleAndPermission(ctx context.Context, co
 	}
 
 	return &dto.DataRoleAndPermission{
-		Count: len(rolePayloads),
-		Data:  rolePayloads,
+		Count: len(rp),
+		Data:  rp,
 	}, nil
 }
 
 func (s *RoleAndPermissionService) DataPermission(ctx context.Context, companyProfileID uuid.UUID) ([]dto.PermissionGroup, error) {
 	var permissions []models.Permission
-	var PermissionGroupMap = map[string]string{
+
+	PermissionGroupMap := map[string]string{
+		"dashboard":                  "Dashboard",
 		"employee-management":        "Employee Management",
 		"department-management":      "Department Management",
 		"role-permission-management": "Role and Permission Management",
 		"company-management":         "Company Management",
+		"shift-management":           "Shift Management",
 		"attendance-management":      "Attendance Management",
-		"work-leave-management":      "Work Leave Management",
 		"attendance":                 "Attendance",
+		"work-leave-management":      "Work Leave Management",
 		"work-leave":                 "Work Leave",
 		"notification":               "Notification",
 		"work-plan":                  "Work Plan and Work Task",
-		"dashboard":                  "Dashboard",
-	}
-	if err := s.DB.WithContext(ctx).
-		Where("company_profile_id = ?", companyProfileID).
-		Order("resource, action").
-		Find(&permissions).Error; err != nil {
-		return nil, err
+		"job-vacancy-management":     "Job Vacancy Management",
 	}
 
-	grouped := map[string][]models.Permission{}
+	// ambil permissions langsung via GORM
+	if err := s.DB.WithContext(ctx).
+		Where("company_profile_id = ?", companyProfileID).
+		Find(&permissions).Error; err != nil {
+		return nil, fmt.Errorf("failed to fetch permissions: %w", err)
+	}
+
+	// grouping permission
+	grouped := make(map[string][]models.Permission)
 	for _, p := range permissions {
 		groupName := PermissionGroupMap[p.Resource]
 		if groupName == "" {
@@ -395,6 +503,7 @@ func (s *RoleAndPermissionService) DataPermission(ctx context.Context, companyPr
 		grouped[groupName] = append(grouped[groupName], p)
 	}
 
+	// convert output
 	var result []dto.PermissionGroup
 	for name, perms := range grouped {
 		result = append(result, dto.PermissionGroup{

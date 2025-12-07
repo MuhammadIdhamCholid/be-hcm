@@ -22,9 +22,10 @@ func NewApplicantHandler(applicantService services.ApplicantServiceInterface) *A
 }
 
 // CreateApplicantHandler godoc
+// @ID CreateApplicantHandler
 // @Summary Create a new job applicant
 // @Description Handle job applicant submission with required CV and certificate file uploads.
-// @Tags Landing Page
+// @Tags Landing-Page
 // @Accept multipart/form-data
 // @Produce json
 // @Param company_id path string true "Company ID (UUID)"
@@ -41,7 +42,7 @@ func NewApplicantHandler(applicantService services.ApplicantServiceInterface) *A
 // @Failure 400 {object} dto.Error "Invalid request payload or missing parameters"
 // @Failure 401 {object} dto.Error "Unauthorized"
 // @Failure 500 {object} dto.Error "Failed to create applicant"
-// @Router /api/landing-page/create-applicant/:company_id/:job_vacancy_id [post]
+// @Router /api/landing-page/create-applicant/{company_id}/{job_vacancy_id} [post]
 func (h *ApplicantHandler) CreateApplicantHandler(c *gin.Context) {
 	var req dto.ApplicantRequest
 
@@ -118,9 +119,10 @@ func (h *ApplicantHandler) CreateApplicantHandler(c *gin.Context) {
 }
 
 // DataJobVacancyHandler godoc
+// @ID DataJobVacancyLandingPageHandler
 // @Summary Get open job vacancies for landing page
 // @Description Retrieve a list of currently open job vacancies to display on the landing page.
-// @Tags Landing Page
+// @Tags Landing-Page
 // @Accept json
 // @Produce json
 // @Param limit query int false "Maximum number of job vacancies to retrieve (default: 10)"
@@ -155,9 +157,10 @@ func (h *ApplicantHandler) DataJobVacancyHandler(c *gin.Context) {
 }
 
 // DetailJobVacancyHandler godoc
+// @ID DetailJobVacancyLandingPageHandler
 // @Summary Get job vacancy details
 // @Description Retrieve detailed information about a specific job vacancy by its ID.
-// @Tags Landing Page
+// @Tags Landing-Page
 // @Accept json
 // @Produce json
 // @Param job_vacancy_id path string true "Job Vacancy ID (UUID)"

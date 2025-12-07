@@ -17,11 +17,12 @@ type DepartmentRequest struct {
 //
 
 type DepartmentPayload struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	CreatedAt string `json:"createdAt"`
 }
 
 type DataDepartment struct {
-	Count int              `json:"count"`
+	Count int                 `json:"count"`
 	Data  []DepartmentPayload `json:"data"`
 }

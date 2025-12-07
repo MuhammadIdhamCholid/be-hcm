@@ -24,10 +24,11 @@ func NewDepartmentHandler(departmentService services.DepartmentServiceInterface)
 }
 
 // CreateDepartmentHandler godoc
-// @Security ApiKeyAuth
+// @ID CreateDepartmentHandler
+// @Security BearerToken
 // @Summary Create a new department
 // @Description Create a new department within the authenticated user's company profile.
-// @Tags Department Management
+// @Tags Department-Management
 // @Accept json
 // @Produce json
 // @Param body body dto.DepartmentRequest true "Department creation payload"
@@ -38,7 +39,6 @@ func NewDepartmentHandler(departmentService services.DepartmentServiceInterface)
 // @Router /api/department/create [post]
 func (h *DepartmentHandler) CreateDepartmentHandler(c *gin.Context) {
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
@@ -50,16 +50,6 @@ func (h *DepartmentHandler) CreateDepartmentHandler(c *gin.Context) {
 		log.Printf("[ERROR] CreateDepartmentHandler - invalid user ID: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] CreateDepartmentHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
 			Detail:  err.Error(),
 		})
 		return
@@ -85,7 +75,7 @@ func (h *DepartmentHandler) CreateDepartmentHandler(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.DepartmentService.CreateDepartment(userID, employeeID, companyProfileID, req, ipAddress)
+	resp, err := h.DepartmentService.CreateDepartment(userID, companyProfileID, req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] CreateDepartmentHandler failed to create department: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
@@ -95,15 +85,16 @@ func (h *DepartmentHandler) CreateDepartmentHandler(c *gin.Context) {
 		return
 	}
 
-	log.Printf("[INFO] CreateDepartmentHandler - department created successfully, userID: %s, employeeID: %s, companyID: %s", userIDStr, employeeIDStr, companyIDStr)
+	log.Printf("[INFO] CreateDepartmentHandler - department created successfully, \nuserID: %s,  \ncompanyID: %s", userIDStr , companyIDStr)
 	c.JSON(http.StatusCreated, resp)
 }
 
 // UpdateDepartmentHandler godoc
-// @Security ApiKeyAuth
+// @ID UpdateDepartmentHandler
+// @Security BearerToken
 // @Summary Update an existing department
 // @Description Update department details for a specific department ID within the authenticated user's company.
-// @Tags Department Management
+// @Tags Department-Management
 // @Accept json
 // @Produce json
 // @Param department_id path string true "Department ID (UUID)"
@@ -117,7 +108,6 @@ func (h *DepartmentHandler) UpdateDepartmentHandler(c *gin.Context) {
 	param := c.Param("department_id")
 
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
@@ -131,12 +121,6 @@ func (h *DepartmentHandler) UpdateDepartmentHandler(c *gin.Context) {
 		return
 	}
 
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] UpdateDepartmentHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid employee ID", Detail: err.Error()})
-		return
-	}
 
 	companyProfileID, err := uuid.Parse(companyIDStr)
 	if err != nil {
@@ -159,7 +143,7 @@ func (h *DepartmentHandler) UpdateDepartmentHandler(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.DepartmentService.UpdateDepartment(userID, employeeID, companyProfileID, departmentID, req, ipAddress)
+	resp, err := h.DepartmentService.UpdateDepartment(userID, companyProfileID, departmentID, req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] UpdateDepartmentHandler - failed to update department: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{Message: "failed to update department", Detail: err.Error()})
@@ -171,10 +155,11 @@ func (h *DepartmentHandler) UpdateDepartmentHandler(c *gin.Context) {
 }
 
 // DeleteDepartmentHandler godoc
-// @Security ApiKeyAuth
+// @ID DeleteDepartmentHandler
+// @Security BearerToken
 // @Summary Delete a department
 // @Description Delete a department by its ID within the authenticated user's company.
-// @Tags Department Management
+// @Tags Department-Management
 // @Accept json
 // @Produce json
 // @Param department_id path string true "Department ID (UUID)"
@@ -187,7 +172,6 @@ func (h *DepartmentHandler) DeleteDepartmentHandler(c *gin.Context) {
 	param := c.Param("department_id")
 
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
@@ -204,15 +188,6 @@ func (h *DepartmentHandler) DeleteDepartmentHandler(c *gin.Context) {
 		return
 	}
 
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] DeleteDepartmentHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
 
 	companyProfileID, err := uuid.Parse(companyIDStr)
 	if err != nil {
@@ -234,7 +209,7 @@ func (h *DepartmentHandler) DeleteDepartmentHandler(c *gin.Context) {
 		return
 	}
 
-	if err := h.DepartmentService.DeleteDepartment(userID, employeeID, companyProfileID, departmentID, ipAddress); err != nil {
+	if err := h.DepartmentService.DeleteDepartment(userID, companyProfileID, departmentID, ipAddress); err != nil {
 		log.Printf("[ERROR] DeleteDepartmentHandler - failed to delete department: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "failed to delete department",
@@ -250,10 +225,11 @@ func (h *DepartmentHandler) DeleteDepartmentHandler(c *gin.Context) {
 }
 
 // DataDepartmentHandler godoc
-// @Security ApiKeyAuth
+// @ID DataDepartmentHandler
+// @Security BearerToken
 // @Summary Get all departments
 // @Description Retrieve all departments for the authenticated user's company.
-// @Tags Department Management
+// @Tags Department-Management
 // @Accept json
 // @Produce json
 // @Success 200 {object} dto.DataDepartment "Departments fetched successfully"

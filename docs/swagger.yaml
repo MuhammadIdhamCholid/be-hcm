@@ -1,4 +1,4 @@
-basePath: /api
+basePath: /
 definitions:
   dto.ApplicantPayload:
     properties:
@@ -53,13 +53,11 @@ definitions:
   dto.AssignShiftRequest:
     properties:
       employeeIDs:
-        description: daftar ID karyawan
         items:
           type: string
         minItems: 1
         type: array
       shiftId:
-        description: ID shift yang akan diassign
         type: string
     required:
     - employeeIDs
@@ -133,6 +131,86 @@ definitions:
     - ipAddress
     - latitude
     - longitude
+    type: object
+  dto.AttendanceRuleInfo:
+    properties:
+      allowedNetworks:
+        items:
+          type: string
+        type: array
+      createdAt:
+        type: string
+      id:
+        type: string
+      maxLateMinutes:
+        type: integer
+      officeLatitude:
+        type: number
+      officeLongitude:
+        type: number
+      radiusMeters:
+        type: integer
+      updatedAt:
+        type: string
+    type: object
+  dto.AttendanceRuleRequest:
+    properties:
+      allowedNetworks:
+        items:
+          type: string
+        type: array
+      maxLateMinutes:
+        type: integer
+      officeLatitude:
+        type: number
+      officeLongitude:
+        type: number
+      radiusMeters:
+        type: integer
+    type: object
+  dto.AuthResponse:
+    properties:
+      accessToken:
+        type: string
+      companyInfo:
+        $ref: '#/definitions/dto.CompanyInfo'
+      needsProfile:
+        type: boolean
+      otpRequest:
+        type: boolean
+      refreshToken:
+        type: string
+      userInfo:
+        $ref: '#/definitions/dto.UserInfo'
+    type: object
+  dto.Certification:
+    properties:
+      name:
+        type: string
+    type: object
+  dto.Children:
+    properties:
+      name:
+        type: string
+    type: object
+  dto.CompanyInfo:
+    properties:
+      companyName:
+        type: string
+      employeeCount:
+        type: integer
+      endDate:
+        type: string
+      id:
+        type: string
+      isActive:
+        type: boolean
+      isTrial:
+        type: boolean
+      packageName:
+        type: string
+      startDate:
+        type: string
     type: object
   dto.CompanyInformationUpdate:
     properties:
@@ -226,45 +304,6 @@ definitions:
       youtube:
         type: string
     type: object
-  dto.CompleteProfilePayload:
-    properties:
-      companyName:
-        example: PT. ABC
-        type: string
-      companyProfileId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
-      email:
-        example: jono@example.com
-        type: string
-      employeeCount:
-        example: 10
-        type: integer
-      employeeId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
-      isActive:
-        example: true
-        type: boolean
-      name:
-        example: Jono
-        type: string
-      needsProfile:
-        example: false
-        type: boolean
-      phoneNumber:
-        example: "081234567890"
-        type: string
-      role:
-        example: admin
-        type: string
-      trialEnd:
-        example: "2023-01-01"
-        type: string
-      userId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
-    type: object
   dto.CompleteProfileRequest:
     properties:
       companyName:
@@ -280,17 +319,6 @@ definitions:
     - companyName
     - name
     - phoneNumber
-    type: object
-  dto.CompleteProfileResponse:
-    properties:
-      accessToken:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
-      data:
-        $ref: '#/definitions/dto.CompleteProfilePayload'
-      message:
-        example: success
-        type: string
     type: object
   dto.CreateWorkLeaveRequest:
     properties:
@@ -368,7 +396,7 @@ definitions:
         type: integer
       data:
         items:
-          $ref: '#/definitions/dto.ShiftPayload'
+          $ref: '#/definitions/dto.ShiftInfo'
         type: array
     type: object
   dto.DataWorkLeave:
@@ -407,6 +435,8 @@ definitions:
     type: object
   dto.DepartmentPayload:
     properties:
+      createdAt:
+        type: string
       id:
         type: string
       name:
@@ -417,33 +447,16 @@ definitions:
       name:
         type: string
     type: object
-  dto.EmployeeCreateRequest:
+  dto.EmployeeInfo:
     properties:
-      department:
-        type: string
-      email:
-        type: string
-      employmentStatus:
-        type: string
       fullName:
         type: string
-      idCardNumber:
+      picture:
         type: string
-      joinedDate:
-        type: string
-      role:
-        type: string
-    required:
-    - department
-    - email
-    - fullName
-    - role
     type: object
   dto.EmployeePayload:
     properties:
-      companyProfileId:
-        type: string
-      departmentId:
+      companyName:
         type: string
       departmentName:
         type: string
@@ -467,22 +480,118 @@ definitions:
         type: string
       picture:
         type: string
-      pkwttNumber:
-        type: string
-      roleId:
-        type: string
       roleName:
         type: string
       shifts:
-        $ref: '#/definitions/dto.ShiftDataPayload'
+        $ref: '#/definitions/dto.ShiftInfo'
       status:
         type: string
-      userId:
+    type: object
+  dto.EmployeeProfileResponse:
+    properties:
+      address:
+        type: string
+      allowances:
+        type: number
+      bankAccountName:
+        type: string
+      bankAccountNumber:
+        description: === DATA ADMINISTRASI DAN PAYROLL ===
+        type: string
+      bankName:
+        type: string
+      basicSalary:
+        type: number
+      birthDate:
+        type: string
+      birthPlace:
+        type: string
+      bloodType:
+        type: string
+      bpjsForHealth:
+        description: === DATA KESEHATAN ===
+        type: string
+      bpjsForWork:
+        type: string
+      certification:
+        items:
+          $ref: '#/definitions/dto.Certification'
+        type: array
+      children:
+        items:
+          $ref: '#/definitions/dto.Children'
+        type: array
+      citizenship:
+        type: string
+      department:
+        $ref: '#/definitions/dto.DepartmentPayload'
+      diseaseHistory:
+        type: string
+      domicileAddress:
+        type: string
+      educationInstitute:
+        type: string
+      emergencyPhone:
+        type: string
+      employmentStatus:
+        type: string
+      fullName:
+        type: string
+      gender:
+        type: string
+      graduationYear:
+        type: string
+      height:
+        type: string
+      id:
+        type: string
+      idCardNumber:
+        description: === DATA PEKERJAAN ===
+        type: string
+      joinedDate:
+        type: string
+      ktpNumber:
+        type: string
+      lastEducation:
+        description: === DATA PENDIDIKAN DAN SERTIFIKASI ===
+        type: string
+      lastMedicalCheck:
+        type: string
+      major:
+        type: string
+      maritalStatus:
+        type: string
+      npwpNumber:
+        type: string
+      phoneNumber:
+        description: === INFORMASI KONTAK ===
+        type: string
+      picture:
+        description: === INFORMASI PRIBADI ===
+        type: string
+      religion:
+        type: string
+      resignDate:
+        type: string
+      role:
+        $ref: '#/definitions/dto.RolePermissionPayload'
+      shift:
+        $ref: '#/definitions/dto.ShiftInfo'
+      spouseName:
+        description: === DATA KELUARGA ===
+        type: string
+      status:
+        type: string
+      taxStatus:
+        type: string
+      totalIncome:
+        type: number
+      weight:
         type: string
     type: object
-  dto.EmployeeUpdateRequest:
+  dto.EmployeeRequest:
     properties:
-      department:
+      departmentId:
         type: string
       email:
         type: string
@@ -496,14 +605,15 @@ definitions:
         type: boolean
       joinedDate:
         type: string
-      password:
-        type: string
-      pkwttNumber:
-        type: string
-      role:
+      roleId:
         type: string
       status:
         type: string
+    required:
+    - departmentId
+    - email
+    - fullName
+    - roleId
     type: object
   dto.Error:
     properties:
@@ -565,25 +675,22 @@ definitions:
     type: object
   dto.LeaveTicketSummary:
     properties:
-      leaveType:
-        items:
-          type: string
-        type: array
       maxQuantity:
         type: integer
       used:
         type: integer
     type: object
-  dto.LoginResponse:
+  dto.LoginRequest:
     properties:
-      data:
-        $ref: '#/definitions/dto.UserPayload'
-      isNew:
-        type: boolean
-      needsProfile:
-        type: boolean
-      requiresOTP:
-        type: boolean
+      email:
+        example: jono@example.com
+        type: string
+      password:
+        example: password
+        type: string
+    required:
+    - email
+    - password
     type: object
   dto.OAuthLoginRequest:
     properties:
@@ -622,6 +729,16 @@ definitions:
         type: string
       resource:
         type: string
+    type: object
+  dto.RemoveEmployeesFromShiftRequest:
+    properties:
+      employeeIDs:
+        items:
+          type: string
+        minItems: 1
+        type: array
+    required:
+    - employeeIDs
     type: object
   dto.ResendOTPResponse:
     properties:
@@ -680,54 +797,39 @@ definitions:
           type: string
         type: array
     type: object
-  dto.ShiftDataPayload:
+  dto.ShiftInfo:
     properties:
-      endTime:
-        type: string
-      id:
-        type: string
-      name:
-        type: string
-      startTime:
-        type: string
-    type: object
-  dto.ShiftPayload:
-    properties:
-      allowedNetworks:
+      assignments:
         items:
-          type: string
+          $ref: '#/definitions/dto.EmployeeInfo'
         type: array
+      attendanceRule:
+        $ref: '#/definitions/dto.AttendanceRuleInfo'
+      createdAt:
+        type: string
       dayOfWeek:
         items:
-          type: string
+          type: integer
         type: array
-      endTime:
-        type: string
       id:
         type: string
       isNightShift:
         type: boolean
-      maxLateMinutes:
-        type: integer
-      officeLatitude:
-        type: number
-      officeLongitude:
-        type: number
-      radiusMeters:
-        type: integer
       shiftName:
         type: string
-      startTime:
+      shiftTime:
+        description: format "HH:mm - HH:mm"
+        type: string
+      totalTime:
+        type: string
+      updatedAt:
         type: string
     type: object
   dto.ShiftRequest:
     properties:
-      allowedNetworks:
-        items:
-          type: string
-        type: array
+      attendanceRuleId:
+        type: string
       dayOfWeek:
-        description: '[1,2,3,4,5]'
         items:
           type: integer
         type: array
@@ -736,20 +838,13 @@ definitions:
         type: string
       isNightShift:
         type: boolean
-      maxLateMinutes:
-        type: integer
-      officeLatitude:
-        type: number
-      officeLongitude:
-        type: number
-      radiusMeters:
-        type: integer
       shiftName:
         type: string
       startTime:
         description: format "HH:mm"
         type: string
     required:
+    - attendanceRuleId
     - dayOfWeek
     - endTime
     - shiftName
@@ -760,31 +855,22 @@ definitions:
       message:
         type: string
     type: object
-  dto.UserPayload:
+  dto.UserInfo:
     properties:
-      companyId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
       email:
-        example: jono@example.com
         type: string
-      employeeId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
+      id:
         type: string
-      isVerified:
-        type: boolean
       name:
-        example: Jono
         type: string
+      permission:
+        items:
+          $ref: '#/definitions/dto.PermissionInfo'
+        type: array
       role:
-        example: admin
         type: string
-      roleId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
-      userId:
-        example: 1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf
-        type: string
+      verified:
+        type: boolean
     type: object
   dto.VerifyOTPPasswordResponse:
     properties:
@@ -801,21 +887,6 @@ definitions:
         type: string
     required:
     - otp
-    type: object
-  dto.VerifyOTPResponse:
-    properties:
-      accessToken:
-        type: string
-      email:
-        type: string
-      name:
-        type: string
-      needsProfile:
-        type: boolean
-      role:
-        type: string
-      userId:
-        type: string
     type: object
   dto.WorkLeavePayload:
     properties:
@@ -957,11 +1028,12 @@ definitions:
       updatedAt:
         type: string
     type: object
+host: localhost:8080
 info:
   contact:
     email: gustianprayoga305@gmail.com
     name: Gustian Prayoga Januar
-  description: API untuk autentikasi dan dashboard HCMOSI
+  description: API untuk HCMOSI
   termsOfService: http://swagger.io/terms/
   title: HCMOSI Backend API
   version: "1.0"
@@ -972,6 +1044,7 @@ paths:
       - application/json
       description: Update the status of an applicant (e.g. approve, reject, or move
         to the next stage) by applicant ID.
+      operationId: UpdateApplicantStatusHandler
       parameters:
       - description: Applicant ID (UUID)
         in: path
@@ -1004,16 +1077,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update applicant status
       tags:
-      - Applicant Management
+      - Applicant-Management
   /api/applicant-management/data:
     get:
       consumes:
       - application/json
       description: Retrieve a list of all job applicants associated with the authenticated
         company profile.
+      operationId: DataApplicantHandler
       produces:
       - application/json
       responses:
@@ -1034,16 +1108,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all applicants by company
       tags:
-      - Applicant Management
+      - Applicant-Management
   /api/applicant-management/detail/{applicant_id}:
     get:
       consumes:
       - application/json
       description: Retrieve detailed information of a specific applicant belonging
         to the authenticated company.
+      operationId: DetailApplicantHandler
       parameters:
       - description: Applicant ID (UUID)
         in: path
@@ -1074,16 +1149,183 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get applicant detail
       tags:
-      - Applicant Management
+      - Applicant-Management
+  /api/attendance-rule/create:
+    post:
+      consumes:
+      - application/json
+      description: Create a new attendance rule for the authenticated company
+      operationId: CreateAttendanceRuleHandler
+      parameters:
+      - description: Attendance Rule payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AttendanceRuleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Attendance rule created successfully
+          schema:
+            $ref: '#/definitions/dto.AttendanceRuleInfo'
+        "400":
+          description: Invalid request payload or IDs
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to create attendance rule
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Create a new attendance rule
+      tags:
+      - Attendance-Rule
+  /api/attendance-rule/data:
+    get:
+      description: Retrieve the company's attendance rule (only one rule per company)
+      operationId: GetAttendanceRuleHandler
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Attendance rule found
+          schema:
+            $ref: '#/definitions/dto.AttendanceRuleInfo'
+        "204":
+          description: No attendance rule exists
+        "400":
+          description: Invalid company ID
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to fetch attendance rule
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Get attendance rule for the authenticated company
+      tags:
+      - Attendance-Rule
+  /api/attendance-rule/delete/{attendance_rule_id}:
+    delete:
+      description: Delete the attendance rule for the authenticated company
+      operationId: DeleteAttendanceRuleHandler
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Attendance rule deleted successfully
+          schema:
+            $ref: '#/definitions/dto.Success'
+        "400":
+          description: Invalid IDs
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "404":
+          description: Attendance rule not found
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to delete attendance rule
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Delete attendance rule
+      tags:
+      - Attendance-Rule
+  /api/attendance-rule/update/{attendance_rule_id}:
+    put:
+      consumes:
+      - application/json
+      description: Update the attendance rule for the authenticated company
+      operationId: UpdateAttendanceRuleHandler
+      parameters:
+      - description: Attendance Rule payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AttendanceRuleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Attendance rule updated successfully
+          schema:
+            $ref: '#/definitions/dto.AttendanceRuleInfo'
+        "400":
+          description: Invalid payload or IDs
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "404":
+          description: Attendance rule does not exist
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to update attendance rule
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Update existing attendance rule
+      tags:
+      - Attendance-Rule
+  /api/attendance/{employee_id}/history:
+    get:
+      consumes:
+      - application/json
+      description: Retrieve attendance history for the authenticated employee within
+        an optional date range.
+      operationId: HistoryAttendanceHandler
+      parameters:
+      - description: 'Start date filter (format: 2006-01-02)'
+        in: query
+        name: startDate
+        type: string
+      - description: 'End date filter (format: 2006-01-02)'
+        in: query
+        name: endDate
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Attendance history retrieved successfully
+          schema:
+            items:
+              $ref: '#/definitions/dto.DataAttendance'
+            type: array
+        "400":
+          description: Invalid employee/company ID or date format
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized access
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to fetch attendance history
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Get employee attendance history
+      tags:
+      - Attendance
   /api/attendance/create:
     post:
       consumes:
       - application/json
       description: Record a new employee attendance entry (check-in or check-out)
         for the authenticated user and company.
+      operationId: CreateAttendanceHandler
       parameters:
       - description: Attendance creation request payload
         in: body
@@ -1111,7 +1353,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create new attendance record
       tags:
       - Attendance
@@ -1121,6 +1363,7 @@ paths:
       - application/json
       description: Retrieve a list of all employee attendance records associated with
         the authenticated company profile.
+      operationId: DataAttendanceManagementHandler
       produces:
       - application/json
       responses:
@@ -1141,16 +1384,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all attendance records by company
       tags:
-      - Attendance Management
+      - Attendance-Management
   /api/attendance/download:
     get:
       consumes:
       - application/json
       description: Download attendance data for a company within a specific date range
         or filter, in PDF or CSV format.
+      operationId: DownloadAttendancesHandler
       parameters:
       - description: 'Start date (format: 2006-01-02)'
         in: query
@@ -1189,16 +1433,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Download employee attendance records
       tags:
-      - Attendance Management
+      - Attendance-Management
   /api/attendance/filter-month:
     get:
       consumes:
       - application/json
       description: Retrieve employee attendance records for a specific month and year
         within a company.
+      operationId: FilterAttendanceByMonthHandler
       parameters:
       - description: Month (1–12)
         in: query
@@ -1230,63 +1475,23 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Filter attendance records by month and year
       tags:
-      - Attendance Management
-  /api/attendance/history:
-    get:
-      consumes:
-      - application/json
-      description: Retrieve attendance history for the authenticated employee within
-        an optional date range.
-      parameters:
-      - description: 'Start date filter (format: 02 January 2006)'
-        in: query
-        name: startDate
-        type: string
-      - description: 'End date filter (format: 02 January 2006)'
-        in: query
-        name: endDate
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Attendance history retrieved successfully
-          schema:
-            items:
-              $ref: '#/definitions/dto.DataAttendance'
-            type: array
-        "400":
-          description: Invalid employee/company ID or date format
-          schema:
-            $ref: '#/definitions/dto.Error'
-        "401":
-          description: Unauthorized access
-          schema:
-            $ref: '#/definitions/dto.Error'
-        "500":
-          description: Failed to fetch attendance history
-          schema:
-            $ref: '#/definitions/dto.Error'
-      security:
-      - ApiKeyAuth: []
-      summary: Get employee attendance history
-      tags:
-      - Attendance
+      - Attendance-Management
   /api/attendance/search:
     get:
       consumes:
       - application/json
       description: Search and filter employee attendance records by name, date, type,
         or status for the authenticated company.
+      operationId: SearchAttendanceHandler
       parameters:
       - description: Search keyword (e.g., employee name)
         in: query
         name: q
         type: string
-      - description: 'Filter by date (format: 02 January 2006)'
+      - description: 'Filter by date (format: 2006-01-02)'
         in: query
         name: date
         type: string
@@ -1318,16 +1523,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Search attendance records
       tags:
-      - Attendance Management
+      - Attendance-Management
   /api/company-profile/create-document:
     post:
       consumes:
       - multipart/form-data
       description: Upload a new document (PDF, image, etc.) for the authenticated
         company profile.
+      operationId: UploadCompanyDocumentHandler
       parameters:
       - description: File to upload
         in: formData
@@ -1362,16 +1568,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Upload a company document
+      - BearerToken: []
+      summary: Upload a Company Document
       tags:
-      - Company Profile
+      - Company-Profile
   /api/company-profile/data:
     get:
       consumes:
       - application/json
-      description: Retrieve the detailed company profile for the authenticated user's
-        company.
+      description: Retrieve detailed company profile information for the authenticated
+        user's company.
+      operationId: DataCompanyProfileHandler
       produces:
       - application/json
       responses:
@@ -1396,30 +1603,33 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Get company profile data
+      - BearerToken: []
+      summary: Get Company Profile Data
       tags:
-      - Company Profile
+      - Company-Profile
   /api/company-profile/data/document:
     get:
       consumes:
       - application/json
-      description: Fetch all uploaded documents for a specific company
-      parameters:
-      - description: Company ID (UUID)
-        in: path
-        name: company_id
-        required: true
-        type: string
+      description: Retrieve all uploaded documents for the authenticated company.
+      operationId: DataFilesCompanyHandler
       produces:
       - application/json
       responses:
         "200":
-          description: List of company documents
+          description: List of company documents retrieved successfully
           schema:
             $ref: '#/definitions/dto.FileDocumentData'
         "400":
-          description: Invalid company ID
+          description: Invalid or missing company ID
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized - missing or invalid credentials
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "404":
+          description: No documents found for the company
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
@@ -1427,15 +1637,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Get all company documents
+      - BearerToken: []
+      summary: Get All Company Documents
       tags:
-      - Company Profile
+      - Company-Profile
   /api/company-profile/document/{file_id}:
     delete:
       consumes:
       - application/json
       description: Remove an existing company document by its file ID.
+      operationId: DeleteCompanyDocumentHandler
       parameters:
       - description: File ID (UUID)
         in: path
@@ -1450,7 +1661,8 @@ paths:
           schema:
             $ref: '#/definitions/dto.Success'
         "400":
-          description: Invalid company ID or file ID
+          description: Invalid request parameters (company ID, user ID, employee ID,
+            or file ID)
           schema:
             $ref: '#/definitions/dto.Error'
         "401":
@@ -1466,16 +1678,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Delete a company document
+      - BearerToken: []
+      summary: Delete a Company Document
       tags:
-      - Company Profile
-  /api/company-profile/update/company-information:
+      - Company-Profile
+  /api/company-profile/update/information:
     put:
       consumes:
       - application/json
-      description: Update general information of the company such as name, address,
-        contact, and business details.
+      description: Update general company information such as name, address, contact
+        details, and business details.
+      operationId: UpdateCompanyInformationHandler
       parameters:
       - description: Company information update payload
         in: body
@@ -1498,62 +1711,26 @@ paths:
           description: Unauthorized - missing or invalid credentials
           schema:
             $ref: '#/definitions/dto.Error'
+        "404":
+          description: Company not found
+          schema:
+            $ref: '#/definitions/dto.Error'
         "500":
           description: Failed to update company information
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Update company information
+      - BearerToken: []
+      summary: Update Company Information
       tags:
-      - Company Profile
-  /api/company-profile/update/picture:
-    put:
-      consumes:
-      - multipart/form-data
-      description: Update or replace the company’s profile picture. Requires user
-        and employee authentication.
-      parameters:
-      - description: Company ID (UUID)
-        in: path
-        name: company_id
-        required: true
-        type: string
-      - description: Company profile picture file (PNG, JPG, JPEG)
-        in: formData
-        name: picture
-        required: true
-        type: file
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: Company picture updated successfully
-          schema:
-            $ref: '#/definitions/dto.CompanyProfileResponse'
-        "400":
-          description: Invalid request parameters or body
-          schema:
-            $ref: '#/definitions/dto.Error'
-        "401":
-          description: Unauthorized - missing or invalid credentials
-          schema:
-            $ref: '#/definitions/dto.Error'
-        "500":
-          description: Failed to update company picture
-          schema:
-            $ref: '#/definitions/dto.Error'
-      security:
-      - ApiKeyAuth: []
-      summary: Update company profile picture
-      tags:
-      - Company Profile
-  /api/company/update/company-owner:
+      - Company-Profile
+  /api/company-profile/update/owner:
     put:
       consumes:
       - application/json
-      description: Update the owner or founder details of the company such as name,
-        email, and contact info.
+      description: Update the owner or founder details of the authenticated company,
+        including name, email, and contact information.
+      operationId: UpdateOwnerInformationHandler
       parameters:
       - description: Owner information update payload
         in: body
@@ -1576,21 +1753,67 @@ paths:
           description: Unauthorized - missing or invalid credentials
           schema:
             $ref: '#/definitions/dto.Error'
+        "404":
+          description: Company or owner not found
+          schema:
+            $ref: '#/definitions/dto.Error'
         "500":
           description: Failed to update owner information
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Update company owner information
+      - BearerToken: []
+      summary: Update Company Owner Information
       tags:
-      - Company Profile
+      - Company-Profile
+  /api/company-profile/update/picture:
+    put:
+      consumes:
+      - multipart/form-data
+      description: Update or replace the company's profile picture (JPG, JPEG, or
+        PNG). Requires authentication.
+      operationId: UpdateCompanyPictureHandler
+      parameters:
+      - description: Company profile picture file (PNG, JPG, JPEG)
+        in: formData
+        name: picture
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Company picture updated successfully
+          schema:
+            $ref: '#/definitions/dto.CompanyProfileResponse'
+        "400":
+          description: Invalid request parameters or file
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized - missing or invalid credentials
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "404":
+          description: Company not found
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to update company picture
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Update Company Profile Picture
+      tags:
+      - Company-Profile
   /api/complete-profile/{user_id}:
     post:
       consumes:
       - application/json
       description: Completes the user profile by updating necessary fields. Requires
         authentication.
+      operationId: CompleteProfileHandler
       parameters:
       - description: User ID
         in: path
@@ -1609,13 +1832,13 @@ paths:
         "200":
           description: Profile completed successfully
           schema:
-            $ref: '#/definitions/dto.CompleteProfileResponse'
+            $ref: '#/definitions/dto.AuthResponse'
         "400":
           description: Invalid request
           schema:
             $ref: '#/definitions/dto.Error'
         "401":
-          description: Unauthorized / missing or invalid user_id
+          description: Unauthorized or missing/invalid user_id
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
@@ -1623,16 +1846,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Complete user profile
       tags:
-      - Complete Profile
+      - Complete-Profile
   /api/department/create:
     post:
       consumes:
       - application/json
       description: Create a new department within the authenticated user's company
         profile.
+      operationId: CreateDepartmentHandler
       parameters:
       - description: Department creation payload
         in: body
@@ -1660,15 +1884,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new department
       tags:
-      - Department Management
+      - Department-Management
   /api/department/data:
     get:
       consumes:
       - application/json
       description: Retrieve all departments for the authenticated user's company.
+      operationId: DataDepartmentHandler
       produces:
       - application/json
       responses:
@@ -1689,15 +1914,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all departments
       tags:
-      - Department Management
+      - Department-Management
   /api/department/delete/{department_id}:
     delete:
       consumes:
       - application/json
       description: Delete a department by its ID within the authenticated user's company.
+      operationId: DeleteDepartmentHandler
       parameters:
       - description: Department ID (UUID)
         in: path
@@ -1724,16 +1950,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete a department
       tags:
-      - Department Management
+      - Department-Management
   /api/department/update/{department_id}:
     put:
       consumes:
       - application/json
       description: Update department details for a specific department ID within the
         authenticated user's company.
+      operationId: UpdateDepartmentHandler
       parameters:
       - description: Department ID (UUID)
         in: path
@@ -1766,59 +1993,219 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update an existing department
       tags:
-      - Department Management
-  /api/employee/assign-shift:
-    post:
-      consumes:
-      - application/json
-      description: Assign a specific shift to one or more employees within the authenticated
-        user's company.
-      parameters:
-      - description: Shift assignment request
-        in: body
-        name: payload
-        required: true
-        schema:
-          $ref: '#/definitions/dto.AssignShiftRequest'
+      - Department-Management
+  /api/employee-profile/data:
+    get:
+      description: Retrieve detailed employee profile based on logged-in user
+      operationId: DataEmployeeProfileHandler
       produces:
       - application/json
       responses:
         "200":
-          description: Shift assigned successfully
+          description: Employee profile data fetched successfully
           schema:
-            $ref: '#/definitions/dto.EmployeePayload'
+            $ref: '#/definitions/dto.EmployeeProfileResponse'
         "400":
-          description: Invalid request payload or parameters
+          description: Invalid user ID or company profile ID
           schema:
             $ref: '#/definitions/dto.Error'
-        "401":
-          description: Unauthorized
+        "404":
+          description: Employee profile not found
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
-          description: Internal server error
+          description: Failed to get employee profile
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Assign shift to multiple employees
+      - BearerToken: []
+      summary: Get employee profile data
       tags:
-      - Employee Management
+      - Employee-Profile
+  /api/employee-profile/update:
+    put:
+      consumes:
+      - multipart/form-data
+      description: Update employee personal, contact, and employment information (multipart/form-data
+        supported)
+      operationId: UpdateEmployeeProfileHandler
+      parameters:
+      - description: Full Name
+        in: formData
+        name: fullName
+        type: string
+      - description: Birth Place
+        in: formData
+        name: birthPlace
+        type: string
+      - description: Birth Date (YYYY-MM-DD)
+        in: formData
+        name: birthDate
+        type: string
+      - description: Gender
+        in: formData
+        name: gender
+        type: string
+      - description: KTP Number
+        in: formData
+        name: ktpNumber
+        type: string
+      - description: NPWP Number
+        in: formData
+        name: npwpNumber
+        type: string
+      - description: Marital Status
+        in: formData
+        name: maritalStatus
+        type: string
+      - description: Citizenship
+        in: formData
+        name: citizenship
+        type: string
+      - description: Religion
+        in: formData
+        name: religion
+        type: string
+      - description: Address
+        in: formData
+        name: address
+        type: string
+      - description: Domicile Address
+        in: formData
+        name: domicileAddress
+        type: string
+      - description: Blood Type
+        in: formData
+        name: bloodType
+        type: string
+      - description: Phone Number
+        in: formData
+        name: phoneNumber
+        type: string
+      - description: Emergency Phone
+        in: formData
+        name: emergencyPhone
+        type: string
+      - description: Last Education
+        in: formData
+        name: lastEducation
+        type: string
+      - description: Education Institute
+        in: formData
+        name: educationInstitute
+        type: string
+      - description: Major
+        in: formData
+        name: major
+        type: string
+      - description: Graduation Year
+        in: formData
+        name: graduationYear
+        type: string
+      - description: Certification JSON
+        in: formData
+        name: certificationJSON
+        type: string
+      - description: Spouse Name
+        in: formData
+        name: spouseName
+        type: string
+      - description: Children JSON
+        in: formData
+        name: childrenJSON
+        type: string
+      - description: BPJS for Health Number
+        in: formData
+        name: bpjsForHealth
+        type: string
+      - description: BPJS for Work Number
+        in: formData
+        name: bpjsForWork
+        type: string
+      - description: Height
+        in: formData
+        name: height
+        type: string
+      - description: Weight
+        in: formData
+        name: weight
+        type: string
+      - description: Disease History
+        in: formData
+        name: diseaseHistory
+        type: string
+      - description: Last Medical Check (YYYY-MM-DD)
+        in: formData
+        name: lastMedicalCheck
+        type: string
+      - description: Bank Account Number
+        in: formData
+        name: bankAccountNumber
+        type: string
+      - description: Bank Name
+        in: formData
+        name: bankName
+        type: string
+      - description: Bank Account Name
+        in: formData
+        name: bankAccountName
+        type: string
+      - description: Tax Status
+        in: formData
+        name: taxStatus
+        type: string
+      - description: Basic Salary
+        in: formData
+        name: basicSalary
+        type: number
+      - description: Allowances
+        in: formData
+        name: allowances
+        type: number
+      - description: Total Income
+        in: formData
+        name: totalIncome
+        type: number
+      - description: Profile Picture
+        in: formData
+        name: picture
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Employee profile updated successfully
+          schema:
+            $ref: '#/definitions/dto.EmployeeProfileResponse'
+        "400":
+          description: Invalid request or parse form data failed
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Failed to update employee profile
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Update employee profile
+      tags:
+      - Employee-Profile
   /api/employee/create:
     post:
       consumes:
       - application/json
       description: Create a new employee within the authenticated user's company.
+      operationId: CreateEmployeeHandler
       parameters:
       - description: Employee creation request
         in: body
         name: payload
         required: true
         schema:
-          $ref: '#/definitions/dto.EmployeeCreateRequest'
+          $ref: '#/definitions/dto.EmployeeRequest'
       produces:
       - application/json
       responses:
@@ -1839,15 +2226,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new employee
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/data:
     get:
       consumes:
       - application/json
       description: Retrieve all employees for the authenticated user's company.
+      operationId: DataEmployeesHandler
       produces:
       - application/json
       responses:
@@ -1868,16 +2256,23 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all employees
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/delete/{employee_id}:
     delete:
       consumes:
       - application/json
       description: Delete an employee from the authenticated user's company by employee
         ID.
+      operationId: DeleteEmployeeHandler
+      parameters:
+      - description: Employee ID (UUID)
+        in: path
+        name: employee_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -1898,16 +2293,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete an employee
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/detail/{employee_id}:
     get:
       consumes:
       - application/json
       description: Retrieve detailed information of a specific employee by employee
-        ID.
+        ID
+      operationId: DetailEmployeeHandler
       parameters:
       - description: Employee ID
         in: path
@@ -1938,13 +2334,15 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get employee detail
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/export:
     get:
-      description: Export all employees of a company as an Excel file
+      description: Export all employees belonging to the authenticated company as
+        an Excel (.xlsx) file.
+      operationId: ExportEmployeesHandler
       produces:
       - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
       responses:
@@ -1953,7 +2351,11 @@ paths:
           schema:
             type: file
         "400":
-          description: Invalid company ID
+          description: Invalid company profile ID
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized - missing or invalid credentials
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
@@ -1961,17 +2363,19 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Export employees to Excel
+      - BearerToken: []
+      summary: Export Employees to Excel
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/import:
     post:
       consumes:
       - multipart/form-data
-      description: Import employees using an Excel file upload
+      description: Import multiple employees into the company database using an Excel
+        (.xlsx) file.
+      operationId: ImportEmployeesHandler
       parameters:
-      - description: Excel file
+      - description: Excel file to import (.xlsx)
         in: formData
         name: file
         required: true
@@ -1987,22 +2391,28 @@ paths:
           description: Invalid file or UUID
           schema:
             $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized - missing or invalid credentials
+          schema:
+            $ref: '#/definitions/dto.Error'
         "500":
           description: Failed to import employees
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Import employees from Excel
+      - BearerToken: []
+      summary: Import Employees from Excel
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/search:
     get:
       consumes:
       - application/json
-      description: Search employees by name or other attributes using a query string
+      description: Search employees by name, email, or other attributes using a query
+        string.
+      operationId: SearchEmployeesHandler
       parameters:
-      - description: Search query
+      - description: Search query (e.g. employee name, email)
         in: query
         name: q
         required: true
@@ -2011,11 +2421,15 @@ paths:
       - application/json
       responses:
         "200":
-          description: Search results
+          description: List of matching employees
           schema:
             $ref: '#/definitions/dto.DataEmployee'
         "400":
-          description: Invalid user ID or company ID
+          description: Invalid request parameters or missing query
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized - missing or invalid credentials
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
@@ -2023,15 +2437,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Search employees
+      - BearerToken: []
+      summary: Search Employees
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/template:
     get:
       consumes:
       - application/json
       description: Generate an Excel template for bulk employee import
+      operationId: GenerateEmployeeTemplateHandler
       produces:
       - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
       responses:
@@ -2048,23 +2463,29 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Generate employee template
       tags:
-      - Employee Management
+      - Employee-Management
   /api/employee/update/{employee_id}:
     put:
       consumes:
       - application/json
       description: Update an employee's information within the authenticated user's
         company.
+      operationId: UpdateEmployeeHandler
       parameters:
       - description: Employee update request
         in: body
         name: payload
         required: true
         schema:
-          $ref: '#/definitions/dto.EmployeeUpdateRequest'
+          $ref: '#/definitions/dto.EmployeeRequest'
+      - description: Employee ID (UUID)
+        in: path
+        name: employee_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -2085,15 +2506,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update an employee
       tags:
-      - Employee Management
+      - Employee-Management
   /api/forgot-password:
     post:
       consumes:
       - application/json
       description: Sends an OTP to the user's email to start the forgot password process
+      operationId: ForgotPasswordHandler
       parameters:
       - description: Forgot Password Request
         in: body
@@ -2124,6 +2546,7 @@ paths:
       consumes:
       - multipart/form-data
       description: Create a job vacancy with picture and qualifications
+      operationId: CreateJobVacancyHandler
       parameters:
       - description: Job title
         in: formData
@@ -2164,13 +2587,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new job vacancy
       tags:
-      - Job Vacancy Management
+      - Job-Vacancy-Management
   /api/job-vacancy/data:
     get:
       description: Retrieve all job vacancies for the authenticated company
+      operationId: DataJobVacancyHandler
       produces:
       - application/json
       responses:
@@ -2187,13 +2611,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all job vacancies
       tags:
-      - Job Vacancy Management
+      - Job-Vacancy-Management
   /api/job-vacancy/delete/{job_vacancy_id}:
     delete:
       description: Delete a job vacancy by ID
+      operationId: DeleteJobVacancyHandler
       parameters:
       - description: Job vacancy ID
         in: path
@@ -2216,13 +2641,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete a job vacancy
       tags:
-      - Job Vacancy Management
+      - Job-Vacancy-Management
   /api/job-vacancy/detail/{job_vacancy_id}:
     get:
       description: Retrieve details of a single job vacancy by ID
+      operationId: DetailJobVacancyHandler
       parameters:
       - description: Job vacancy ID
         in: path
@@ -2245,15 +2671,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get job vacancy detail
       tags:
-      - Job Vacancy Management
+      - Job-Vacancy-Management
   /api/job-vacancy/update/{job_vacancy_id}:
     put:
       consumes:
       - multipart/form-data
       description: Update a job vacancy including optional picture and qualifications
+      operationId: UpdateJobVacancyHandler
       parameters:
       - description: Job vacancy ID
         in: path
@@ -2295,16 +2722,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update an existing job vacancy
       tags:
-      - Job Vacancy Management
-  /api/landing-page/create-applicant/:company_id/:job_vacancy_id:
+      - Job-Vacancy-Management
+  /api/landing-page/create-applicant/{company_id}/{job_vacancy_id}:
     post:
       consumes:
       - multipart/form-data
       description: Handle job applicant submission with required CV and certificate
         file uploads.
+      operationId: CreateApplicantHandler
       parameters:
       - description: Company ID (UUID)
         in: path
@@ -2375,13 +2803,14 @@ paths:
             $ref: '#/definitions/dto.Error'
       summary: Create a new job applicant
       tags:
-      - Landing Page
+      - Landing-Page
   /api/landing-page/data-job-vacancy:
     get:
       consumes:
       - application/json
       description: Retrieve a list of currently open job vacancies to display on the
         landing page.
+      operationId: DataJobVacancyLandingPageHandler
       parameters:
       - description: 'Maximum number of job vacancies to retrieve (default: 10)'
         in: query
@@ -2406,13 +2835,14 @@ paths:
             $ref: '#/definitions/dto.Error'
       summary: Get open job vacancies for landing page
       tags:
-      - Landing Page
+      - Landing-Page
   /api/landing-page/detail-job-vacancy/{job_vacancy_id}:
     get:
       consumes:
       - application/json
       description: Retrieve detailed information about a specific job vacancy by its
         ID.
+      operationId: DetailJobVacancyLandingPageHandler
       parameters:
       - description: Job Vacancy ID (UUID)
         in: path
@@ -2440,12 +2870,74 @@ paths:
             $ref: '#/definitions/dto.Error'
       summary: Get job vacancy details
       tags:
-      - Landing Page
+      - Landing-Page
+  /api/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate user manually using email and password.
+      operationId: LoginManualHandler
+      parameters:
+      - description: Manual Login Request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Successfully authenticated user
+          schema:
+            $ref: '#/definitions/dto.AuthResponse'
+        "400":
+          description: Invalid request payload
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized, invalid email or password
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Internal server error while processing login
+          schema:
+            $ref: '#/definitions/dto.Error'
+      summary: Manual Login
+      tags:
+      - Authentication
+  /api/logout:
+    post:
+      consumes:
+      - application/json
+      description: Invalidate the user's current session token to log them out securely.
+      operationId: LogoutHandler
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Logout successful
+          schema:
+            $ref: '#/definitions/dto.Success'
+        "401":
+          description: Unauthorized — missing or invalid authorization header
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Internal server error during logout process
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Logout user
+      tags:
+      - Authentication
   /api/oauth:
     post:
       consumes:
       - application/json
       description: Authenticate user via Firebase OAuth token and return access credentials.
+      operationId: OAuthLoginHandler
       parameters:
       - description: OAuth Login Request
         in: body
@@ -2459,7 +2951,7 @@ paths:
         "200":
           description: Successfully authenticated user
           schema:
-            $ref: '#/definitions/dto.LoginResponse'
+            $ref: '#/definitions/dto.AuthResponse'
         "400":
           description: Invalid request payload
           schema:
@@ -2480,6 +2972,7 @@ paths:
       consumes:
       - application/json
       description: Resends a new OTP to the user's email for password reset
+      operationId: ResendOTPForgotPasswordHandler
       parameters:
       - description: User ID
         in: path
@@ -2506,8 +2999,11 @@ paths:
       - Authentication
   /api/resend-otp/{user_id}:
     post:
-      description: Resend the OTP code for user verification (e.g., if the previous
-        code expired or was not received).
+      consumes:
+      - application/json
+      description: Resend a new OTP code for user verification (used when the previous
+        code expired or wasn't received).
+      operationId: ResendOTPHandler
       parameters:
       - description: User ID (UUID)
         in: path
@@ -2522,11 +3018,11 @@ paths:
           schema:
             $ref: '#/definitions/dto.ResendOTPResponse'
         "400":
-          description: Invalid user_id
+          description: Invalid user ID
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
-          description: Failed to resend OTP
+          description: Internal server error while resending OTP
           schema:
             $ref: '#/definitions/dto.Error'
       summary: Resend OTP
@@ -2537,6 +3033,7 @@ paths:
       consumes:
       - application/json
       description: Resets the user's password using a valid token after OTP verification
+      operationId: ResetPasswordHandler
       parameters:
       - description: Reset Token
         in: path
@@ -2573,6 +3070,7 @@ paths:
       - application/json
       description: Create a role and assign permissions for the authenticated user's
         company.
+      operationId: CreateRoleAndPermissionHandler
       parameters:
       - description: Role with permissions payload
         in: body
@@ -2600,14 +3098,15 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new role with permissions
       tags:
-      - Role And Permission
+      - Role-And-Permission
   /api/role-permission/data:
     get:
       description: Retrieve all roles and their permissions for the authenticated
         user's company.
+      operationId: DataRoleAndPermissionHandler
       responses:
         "200":
           description: Roles retrieved successfully
@@ -2622,14 +3121,15 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: List all roles with permissions
       tags:
-      - Role And Permission
+      - Role-And-Permission
   /api/role-permission/data/permission:
     get:
       description: Retrieve all permissions grouped by category for the authenticated
         user's company.
+      operationId: DataPermissionsHandler
       responses:
         "200":
           description: Permissions grouped successfully
@@ -2644,14 +3144,15 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: List all permissions grouped
       tags:
-      - Role And Permission
+      - Role-And-Permission
   /api/role-permission/delete/{role_id}:
     delete:
       description: Delete a role and its associated permissions by role ID within
         the authenticated user's company.
+      operationId: DeleteRoleAndPermissionHandler
       parameters:
       - description: Role ID (UUID)
         in: path
@@ -2676,14 +3177,15 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete a role with permissions
       tags:
-      - Role And Permission
+      - Role-And-Permission
   /api/role-permission/detail/{role_id}:
     get:
       description: Retrieve a role and its permissions by role ID within the authenticated
         user's company.
+      operationId: DetailRoleAndPermissionHandler
       parameters:
       - description: Role ID (UUID)
         in: path
@@ -2708,16 +3210,17 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get details of a role with permissions
       tags:
-      - Role And Permission
+      - Role-And-Permission
   /api/role-permission/update/{role_id}:
     put:
       consumes:
       - application/json
       description: Update role details and permissions for a specific role ID within
         the authenticated user's company.
+      operationId: UpdateRoleAndPermissionHandler
       parameters:
       - description: Role ID (UUID)
         in: path
@@ -2750,15 +3253,96 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update an existing role with permissions
       tags:
-      - Role And Permission
+      - Role-And-Permission
+  /api/shift/{shift_id}/remove-employees:
+    post:
+      consumes:
+      - application/json
+      description: Remove one or more employees from a specific shift
+      operationId: RemoveEmployeesFromShift
+      parameters:
+      - description: Shift ID
+        in: path
+        name: shift_id
+        required: true
+        type: string
+      - description: Employee IDs to remove
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RemoveEmployeesFromShiftRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Employees removed successfully
+          schema:
+            $ref: '#/definitions/dto.Success'
+        "400":
+          description: Invalid request payload or parameters
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Remove employees from a shift
+      tags:
+      - Shift-Management
+  /api/shift/assign-shift:
+    post:
+      consumes:
+      - application/json
+      description: Assign a specific shift to one or more employees within the authenticated
+        user's company.
+      operationId: AssignShiftToEmployees
+      parameters:
+      - description: Shift assignment request
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AssignShiftRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Shift assigned successfully
+          schema:
+            $ref: '#/definitions/dto.EmployeePayload'
+        "400":
+          description: Invalid request payload or parameters
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.Error'
+      security:
+      - BearerToken: []
+      summary: Assign shift to multiple employees
+      tags:
+      - Shift-Management
   /api/shift/create:
     post:
       consumes:
       - application/json
       description: Create a new shift for the authenticated company
+      operationId: CreateShiftHandler
       parameters:
       - description: Shift payload
         in: body
@@ -2772,7 +3356,7 @@ paths:
         "201":
           description: Shift created successfully
           schema:
-            $ref: '#/definitions/dto.ShiftPayload'
+            $ref: '#/definitions/dto.ShiftInfo'
         "400":
           description: Invalid request payload or IDs
           schema:
@@ -2782,13 +3366,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new shift
       tags:
-      - Shift Management
+      - Shift-Management
   /api/shift/data:
     get:
       description: Retrieve all shifts for the authenticated company
+      operationId: DataShiftHandler
       produces:
       - application/json
       responses:
@@ -2805,13 +3390,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all shifts
       tags:
-      - Shift Management
+      - Shift-Management
   /api/shift/delete/{shift_id}:
     delete:
       description: Delete a shift by ID for the authenticated company
+      operationId: DeleteShiftHandler
       parameters:
       - description: Shift ID
         in: path
@@ -2834,13 +3420,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete a shift
       tags:
-      - Shift Management
+      - Shift-Management
   /api/shift/detail/{shift_id}:
     get:
       description: Retrieve detailed information about a specific shift by ID
+      operationId: DetailShiftHandler
       parameters:
       - description: Shift ID
         in: path
@@ -2853,7 +3440,7 @@ paths:
         "200":
           description: Shift retrieved successfully
           schema:
-            $ref: '#/definitions/dto.ShiftPayload'
+            $ref: '#/definitions/dto.ShiftInfo'
         "400":
           description: Invalid company ID or shift ID
           schema:
@@ -2863,50 +3450,52 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get shift detail
       tags:
-      - Shift Management
-  /api/shift/update/{shift_id}:
-    put:
+      - Shift-Management
+  /api/shift/switch:
+    post:
       consumes:
       - application/json
-      description: Update an existing shift by ID
+      description: Switch one or more employees to a different shift within the authenticated
+        user's company.
+      operationId: SwitchEmployeeShift
       parameters:
-      - description: Shift ID
-        in: path
-        name: shift_id
-        required: true
-        type: string
-      - description: Shift payload
+      - description: Switch shift request
         in: body
         name: payload
         required: true
         schema:
-          $ref: '#/definitions/dto.ShiftRequest'
+          $ref: '#/definitions/dto.AssignShiftRequest'
       produces:
       - application/json
       responses:
         "200":
-          description: Shift updated successfully
+          description: Shift switched successfully
           schema:
-            $ref: '#/definitions/dto.ShiftPayload'
+            $ref: '#/definitions/dto.ShiftInfo'
         "400":
-          description: Invalid request payload or IDs
+          description: Invalid request payload or parameters
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "401":
+          description: Unauthorized
           schema:
             $ref: '#/definitions/dto.Error'
         "500":
-          description: Failed to update shift
+          description: Internal server error
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
-      summary: Update a shift
+      - BearerToken: []
+      summary: Switch employees to another shift
       tags:
-      - Shift Management
+      - Shift-Management
   /api/task/create/{work_plan_id}:
     post:
       description: Create a new work task under a specific work plan
+      operationId: CreateWorkTaskHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -2935,13 +3524,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new work task
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/task/data/{work_plan_id}:
     get:
       description: Retrieve all work tasks under a specific work plan
+      operationId: DataWorkTasksHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -2964,13 +3554,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all work tasks of a work plan
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/task/delete/{work_plan_id}/{task_id}:
     delete:
       description: Delete an existing work task under a specific work plan
+      operationId: DeleteWorkTaskHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -2998,13 +3589,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete a work task
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/task/detail/{work_plan_id}/{task_id}:
     get:
       description: Retrieve a single work task under a specific work plan
+      operationId: DetailWorkTaskHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -3032,13 +3624,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get work task by ID
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/task/update/{work_plan_id}/{task_id}:
     put:
       description: Update an existing work task under a specific work plan
+      operationId: UpdateWorkTaskHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -3072,15 +3665,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update a work task
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/verify-otp-forgot-password/{user_id}:
     post:
       consumes:
       - application/json
       description: Verifies the OTP sent to the user's email for password reset
+      operationId: VerifyOTPForgotPasswordHandler
       parameters:
       - description: User ID
         in: path
@@ -3119,8 +3713,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Verify user account by validating the OTP code sent to their email
-        or phone.
+      description: Validate and verify a user's account using the OTP code sent to
+        their email or phone.
+      operationId: VerifyOTPHandler
       parameters:
       - description: User ID (UUID)
         in: path
@@ -3139,13 +3734,17 @@ paths:
         "200":
           description: OTP verified successfully
           schema:
-            $ref: '#/definitions/dto.VerifyOTPResponse'
+            $ref: '#/definitions/dto.AuthResponse'
         "400":
           description: Invalid user ID or request payload
           schema:
             $ref: '#/definitions/dto.Error'
         "401":
           description: Unauthorized, invalid or expired OTP
+          schema:
+            $ref: '#/definitions/dto.Error'
+        "500":
+          description: Internal server error while verifying OTP
           schema:
             $ref: '#/definitions/dto.Error'
       summary: Verify OTP
@@ -3156,10 +3755,11 @@ paths:
       consumes:
       - application/json
       description: Approve or reject a specific work leave request
+      operationId: approveOrRejectWorkLeaveHandler
       parameters:
-      - description: Work Leave ID
+      - description: Work Leave ID (UUID)
         in: path
-        name: id
+        name: work_leave_id
         required: true
         type: string
       - description: Approve or reject payload
@@ -3184,13 +3784,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Approve or reject a work leave
       tags:
-      - Work Leave Management
+      - Work-Leave-Management
   /api/work-leave-management/data:
     get:
       description: Retrieve all work leave records for the authenticated company
+      operationId: dataWorkLeavesHandler
       produces:
       - application/json
       responses:
@@ -3207,20 +3808,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: List all work leaves
       tags:
-      - Work Leave Management
+      - Work-Leave-Management
   /api/work-leave-management/detail/{work_leave_id}:
     get:
       description: Retrieve detailed information of a specific work leave by its ID
         for a company
+      operationId: detailWorkLeaveHandler
       parameters:
-      - description: Company ID
-        in: path
-        name: company_id
-        required: true
-        type: string
       - description: Work Leave ID
         in: path
         name: work_leave_id
@@ -3242,15 +3839,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get work leave detail
       tags:
-      - Work Leave Management
+      - Work-Leave-Management
   /api/work-leave/create:
     post:
       consumes:
       - application/json
       description: Create a new work leave request for the authenticated employee
+      operationId: CreateWorkLeaveHandler
       parameters:
       - description: Work leave request payload
         in: body
@@ -3274,13 +3872,20 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a work leave
       tags:
-      - Work Leave Management
+      - Work-Leave
   /api/work-leave/history/{employee_id}:
     get:
       description: Retrieve the work leave history of the authenticated employee
+      operationId: HistoryWorkLeaveEmployeeHandler
+      parameters:
+      - description: Employee ID (UUID)
+        in: path
+        name: employee_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -3297,14 +3902,21 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get work leave history of an employee
       tags:
-      - Work Leave Management
+      - Work-Leave
   /api/work-leave/leave-ticket/{employee_id}:
     get:
       description: Retrieve leave ticket summary (used vs max) for the authenticated
         employee
+      operationId: DataLeaveTicketEmployeeHandler
+      parameters:
+      - description: Employee ID (UUID)
+        in: path
+        name: employee_id
+        required: true
+        type: string
       produces:
       - application/json
       responses:
@@ -3321,15 +3933,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get leave ticket summary
       tags:
-      - Work Leave Management
+      - Work-Leave
   /api/work-plan/create:
     post:
       consumes:
       - application/json
       description: Create a new work plan for the authenticated company and user
+      operationId: CreateWorkPlanHandler
       parameters:
       - description: Work plan payload
         in: body
@@ -3353,13 +3966,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Create a new work plan
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/work-plan/data:
     get:
       description: Retrieve all work plans for the authenticated user and company
+      operationId: DataWorkPlanHandler
       produces:
       - application/json
       responses:
@@ -3376,13 +3990,14 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get all work plans
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/work-plan/delete/{work_plan_id}:
     delete:
       description: Delete a specific work plan by its ID for the authenticated company
+      operationId: DeleteWorkPlanHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -3405,14 +4020,15 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Delete a work plan
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/work-plan/detail/{work_plan_id}:
     get:
       description: Retrieve a specific work plan by its ID for the authenticated user
         and company
+      operationId: DetailWorkPlanHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -3435,15 +4051,16 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Get work plan by ID
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
   /api/work-plan/update/{work_plan_id}:
     put:
       consumes:
       - application/json
       description: Update a specific work plan by its ID for the authenticated company
+      operationId: UpdateWorkPlanHandler
       parameters:
       - description: Work Plan ID
         in: path
@@ -3472,10 +4089,34 @@ paths:
           schema:
             $ref: '#/definitions/dto.Error'
       security:
-      - ApiKeyAuth: []
+      - BearerToken: []
       summary: Update an existing work plan
       tags:
-      - Work Plan And Work Task
+      - Work-Plan-And-Work-Task
 schemes:
 - http
+securityDefinitions:
+  BearerToken:
+    description: 'Type "Bearer" followed by a space and JWT token. Example: "Bearer
+      {token}"'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"
+tags:
+- name: Authentication
+- name: Complete-Profile
+- name: Applicant-Management
+- name: Employee-Management
+- name: Attendance-Management
+- name: Department-Management
+- name: Job-Vacancy-Management
+- name: Shift-Management
+- name: Work-Leave-Management
+- name: Employee-Profile
+- name: Company-Profile
+- name: Attendance
+- name: Role-And-Permission
+- name: Work-Leave
+- name: Work-Plan-And-Work-Task
+- name: Landing-Page

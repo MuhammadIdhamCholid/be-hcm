@@ -12,10 +12,35 @@ import (
 )
 
 func EmployeeRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) {
-	employeeManagementService := services.NewEmployeeManagementService(database.DB, enforcer)
+
+
+	employeeManagementService := services.NewEmployeeManagementService(db, enforcer)
 	employeeManagementHandler := handlers.NewEmployeeManagementHandler(employeeManagementService)
 
-	employee := r.Group("/employee")
+	employeeProfileService := services.NewEmployeeProfileService(database.DB)
+	employeeProfileHandler := handlers.NewEmployeeProfileHandler(employeeProfileService)
+
+	employeeProfile := r.Group("/employee-profile")
+	employeeProfile.Use(
+		middleware.JwtAuthMiddleware(),
+		middleware.CheckProfileMiddleware(db),
+	)
+	{
+		employeeProfile.GET(
+			"/data",
+			employeeProfileHandler.DataEmployeeProfileHandler,
+			WithPermission("employee", "read"),
+			middleware.CasbinMiddleware(enforcer),
+		)
+		employeeProfile.PUT(
+			"/update",
+			employeeProfileHandler.UpdateEmployeeProfileHandler,
+			WithPermission("employee", "update"),
+			middleware.CasbinMiddleware(enforcer),
+		)
+	}
+
+	employee := r.Group("/employee-management")
 	employee.Use(
 		middleware.JwtAuthMiddleware(),
 		middleware.CheckProfileMiddleware(db),
@@ -69,12 +94,7 @@ func EmployeeRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) 
 			WithPermission("employee-management", "delete"),
 			middleware.CasbinMiddleware(enforcer),
 		)
-		employee.POST(
-			"/assign-shift",
-			employeeManagementHandler.AssignShiftToEmployeesHandler,
-			WithPermission("employee-management", "create"),
-			middleware.CasbinMiddleware(enforcer),
-		)
+
 	}
 
 }

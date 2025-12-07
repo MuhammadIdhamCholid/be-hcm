@@ -39,7 +39,8 @@ func JwtAuthMiddleware() gin.HandlerFunc {
 			log.Printf("[ERROR] JwtAuthMiddleware - invalid token: %v", err)
 			c.JSON(http.StatusUnauthorized, dto.Error{
 				Message: "invalid token",
-				Detail:  err.Error()})
+				Detail:  err.Error(),
+			})
 			c.Abort()
 			return
 		}
@@ -64,6 +65,7 @@ func JwtAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
+		// Set context values dari JWT claims
 		c.Set(CtxUserIDKey, claims.UserID)
 		c.Set(CtxEmployeeIDKey, claims.EmployeeID)
 		c.Set(CtxCompanyProfileIDKey, claims.CompanyProfileID)
@@ -71,7 +73,6 @@ func JwtAuthMiddleware() gin.HandlerFunc {
 		c.Set(CtxRoleKey, claims.Role)
 		c.Set("jti", claims.ID)
 		c.Set("AccessToken", tokenString)
-		c.Set("attr", claims.Attr)
 
 		c.Next()
 	}

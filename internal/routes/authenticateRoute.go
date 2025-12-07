@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"humadify/config"
 	"humadify/database"
 	"humadify/internal/middleware"
 	"humadify/internal/pages/handlers"
@@ -8,10 +9,15 @@ import (
 
 	"github.com/casbin/casbin/v2"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-func AuthenticationRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer) {
-	authService := services.NewAuthService(database.RedisClient, database.FirebaseAuthClient, database.DB)
+func AuthenticationRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) {
+
+	permissionForUser := services.NewRoleAndPermissionService(db, enforcer)
+	companyInfoForUser := services.NewCompanyProfileService(db, &config.Cfg)
+
+	authService := services.NewAuthService(permissionForUser, companyInfoForUser, database.RedisClient, database.FirebaseAuthClient , db)
 	authHandler := handlers.NewAuthHandler(authService, enforcer)
 
 	passwordService := services.NewForgotPasswordService(database.DB)

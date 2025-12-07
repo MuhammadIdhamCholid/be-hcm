@@ -50,25 +50,25 @@ func ConnectPostgres() {
 	DB = db
 	fmt.Println("✅ Postgres initialized successfully")
 
-	log.Println("🧹 Cleaning up orphaned data in role_permissions before migration...")
-	db.Exec(`
-		DELETE FROM role_permissions
-		WHERE role_id NOT IN (SELECT id FROM roles)
-		   OR permission_id NOT IN (SELECT id FROM permissions);
-	`)
+	// log.Println("🧹 Cleaning up orphaned data in role_permissions before migration...")
+	// db.Exec(`
+	// 	DELETE FROM role_permissions
+	// 	WHERE role_id NOT IN (SELECT id FROM roles)
+	// 	   OR permission_id NOT IN (SELECT id FROM permissions);
+	// `)
 
-	log.Println("🧹 Cleaning up orphaned data in work_plan_departments before migration...")
-	db.Exec(`
-		DELETE FROM work_plan_departments
-		WHERE work_plan_id NOT IN (SELECT id FROM work_plans);
-	`)
+	// log.Println("🧹 Cleaning up orphaned data in work_plan_departments before migration...")
+	// db.Exec(`
+	// 	DELETE FROM work_plan_departments
+	// 	WHERE work_plan_id NOT IN (SELECT id FROM work_plans);
+	// `)
 
-	if db.Migrator().HasTable("role_permissions") {
-		log.Println("⚠️ Dropping existing role_permissions table (old structure)...")
-		if err := db.Migrator().DropTable("role_permissions"); err != nil {
-			log.Printf("[WARN] Failed to drop role_permissions: %v", err)
-		}
-	}
+	// if db.Migrator().HasTable("role_permissions") {
+	// 	log.Println("⚠️ Dropping existing role_permissions table (old structure)...")
+	// 	if err := db.Migrator().DropTable("role_permissions"); err != nil {
+	// 		log.Printf("[WARN] Failed to drop role_permissions: %v", err)
+	// 	}
+	// }
 
 	if err := DB.AutoMigrate(
 		// --- Base tables ---
@@ -80,6 +80,7 @@ func ConnectPostgres() {
 		// --- Company-related & role-based tables ---
 		&models.Role{},
 		&models.Permission{},
+		&models.RolePermission{},
 		&models.CompanyPackageHistory{},
 
 		// --- Organization structure ---
@@ -89,13 +90,14 @@ func ConnectPostgres() {
 
 		// --- Shift and Employee tables ---
 		&models.Shift{},
+		&models.AttendanceRule{},
 		&models.Employee{},
 		&models.EmployeeShift{},
 
 		// --- Operational / transactional tables ---
 		&models.WorkPlan{},
 		&models.WorkTask{},
-		&models.LeaveTicket{},
+		&models.LeaveBalance{},
 		&models.WorkLeave{},
 		&models.Attendance{},
 		&models.LogAction{},
@@ -132,16 +134,18 @@ func DropAllTables(db *gorm.DB) error {
 		"packages",
 		"roles",
 		"permissions",
+		"role_permissions",
 		"company_package_histories",
 		"departments",
 		"job_vacancies",
 		"applicants",
 		"shifts",
+		"attendance_rules",
 		"employees",
 		"employee_shifts",
 		"work_plans",
 		"work_tasks",
-		"leave_tickets",
+		"leave_balances",
 		"work_leaves",
 		"attendances",
 		"log_actions",

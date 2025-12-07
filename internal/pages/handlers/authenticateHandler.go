@@ -26,13 +26,14 @@ func NewAuthHandler(authService services.AuthServiceInterface, enforcer *casbin.
 }
 
 // OAuthLoginHandler godoc
+// @ID OAuthLoginHandler
 // @Summary OAuth Login (Firebase)
 // @Description Authenticate user via Firebase OAuth token and return access credentials.
 // @Tags Authentication
 // @Accept json
 // @Produce json
 // @Param request body dto.OAuthLoginRequest true "OAuth Login Request"
-// @Success 200 {object} dto.LoginResponse "Successfully authenticated user"
+// @Success 200 {object} dto.AuthResponse "Successfully authenticated user"
 // @Failure 400 {object} dto.Error "Invalid request payload"
 // @Failure 401 {object} dto.Error "Invalid or expired Firebase token"
 // @Failure 500 {object} dto.Error "Internal server error while processing login"
@@ -40,9 +41,9 @@ func NewAuthHandler(authService services.AuthServiceInterface, enforcer *casbin.
 func (h *AuthHandler) OAuthLoginHandler(c *gin.Context) {
 	var req dto.OAuthLoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] OAuthLoginHandler - invalid request: %v", err)
+		log.Printf("[ERROR] OAuth Login | Payload tidak valid: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request",
+			Message: "Payload permintaan tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -53,53 +54,54 @@ func (h *AuthHandler) OAuthLoginHandler(c *gin.Context) {
 		ipAddress = "unknown"
 	}
 
+	// Verifikasi token Firebase
 	token, err := h.AuthService.VerifyFirebaseIDToken(req.Token)
 	if err != nil {
-		log.Printf("[ERROR] OAuthLoginHandler - invalid firebase token | IP: %s | Reason: %v",
+		log.Printf("[ERROR] OAuth Login | Token Firebase tidak valid atau kadaluarsa \nIP: %s \nAlasan: %v",
 			ipAddress, err)
 		c.JSON(http.StatusUnauthorized, dto.Error{
-			Message: "invalid firebase token",
+			Message: "Token Firebase tidak valid atau kadaluarsa",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	resp, err := h.AuthService.HandleOAuthLogin(token, h.Enforcer, ipAddress)
+	resp, err := h.AuthService.HandleOAuth(req.Token, ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] OAuthLoginHandler - failed to handle oauth login | UID: %s | IP: %s | Reason: %v",
+		log.Printf("[ERROR] OAuth Login | Gagal memproses login\nUID: %s \nIP: %s \nAlasan: %v",
 			token.UID, ipAddress, err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "internal server error",
+			Message: "Gagal memproses login",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] OAuthLoginHandler - user UID: %s logged in via OAuth successfully | IP: %s",
-		token.UID, ipAddress)
-
+	log.Printf("[INFO] OAuth Login | Berhasil login \nUID: %s \nIP: %s", token.UID, ipAddress)
 	c.JSON(http.StatusOK, resp)
 }
 
+
+
 // LoginManualHandler godoc
+// @ID LoginManualHandler
 // @Summary Manual Login
 // @Description Authenticate user manually using email and password.
 // @Tags Authentication
 // @Accept json
 // @Produce json
 // @Param request body dto.LoginRequest true "Manual Login Request"
-// @Success 200 {object} dto.LoginResponse "Successfully authenticated user"
+// @Success 200 {object} dto.AuthResponse "Successfully authenticated user"
 // @Failure 400 {object} dto.Error "Invalid request payload"
 // @Failure 401 {object} dto.Error "Unauthorized, invalid email or password"
 // @Failure 500 {object} dto.Error "Internal server error while processing login"
 // @Router /api/login [post]
-
 func (h *AuthHandler) LoginManualHandler(c *gin.Context) {
 	var req dto.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] LoginManualHandler - invalid request: %v", err)
+		log.Printf("[ERROR] Login Manual | Payload permintaan tidak valid: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request",
+			Message: "Payload permintaan tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -112,51 +114,39 @@ func (h *AuthHandler) LoginManualHandler(c *gin.Context) {
 
 	resp, err := h.AuthService.LoginManual(req, ipAddress)
 	if err != nil {
-		errMsg := strings.ToLower(err.Error())
-		if strings.Contains(errMsg, "invalid") {
-			log.Printf("[WARN] LoginManualHandler - unauthorized login attempt | Email: %s | IP: %s | Reason: %v",
-				req.Email, ipAddress, err)
-			c.JSON(http.StatusUnauthorized, dto.Error{
-				Message: "unauthorized",
-				Detail:  err.Error(),
-			})
-			return
-		}
-
-		log.Printf("[ERROR] LoginManualHandler - internal server error | Email: %s | IP: %s | Reason: %v",
-			req.Email, ipAddress, err)
+		log.Printf("[ERROR] Login Manual | Gagal memproses permintaan login \nEmail: %s \nIP: %s \nAlasan: %v", req.Email, ipAddress, err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "internal server error",
+			Message: "Gagal memproses permintaan login",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] LoginManualHandler - user %s logged in successfully | IP: %s",
-		req.Email, ipAddress)
-
+	log.Printf("[INFO] Login Manual | Pengguna dengan email %s berhasil login \nIP: %s", req.Email, ipAddress)
 	c.JSON(http.StatusOK, resp)
 }
 
 // VerifyOTPHandler godoc
+// @ID VerifyOTPHandler
 // @Summary Verify OTP
-// @Description Verify user account by validating the OTP code sent to their email or phone.
+// @Description Validate and verify a user's account using the OTP code sent to their email or phone.
 // @Tags Authentication
 // @Accept json
 // @Produce json
 // @Param user_id path string true "User ID (UUID)"
 // @Param request body dto.VerifyOTPRequest true "Verify OTP Request"
-// @Success 200 {object} dto.VerifyOTPResponse "OTP verified successfully"
+// @Success 200 {object} dto.AuthResponse "OTP verified successfully"
 // @Failure 400 {object} dto.Error "Invalid user ID or request payload"
 // @Failure 401 {object} dto.Error "Unauthorized, invalid or expired OTP"
+// @Failure 500 {object} dto.Error "Internal server error while verifying OTP"
 // @Router /api/verify-otp/{user_id} [post]
 func (h *AuthHandler) VerifyOTPHandler(c *gin.Context) {
-	param := c.Param("user_id")
-	userID, err := uuid.Parse(param)
+	userIDParam := c.Param("user_id")
+	userID, err := uuid.Parse(userIDParam)
 	if err != nil {
-		log.Printf("[ERROR] VerifyOTPHandler - invalid parameter user id: %s, reason: %v", param, err)
+		log.Printf("[ERROR] Verify OTP | user id: %s tidak valid \nAlasan: %v", userIDParam, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user_id",
+			Message: "invalid user id",
 			Detail:  err.Error(),
 		})
 		return
@@ -169,9 +159,9 @@ func (h *AuthHandler) VerifyOTPHandler(c *gin.Context) {
 
 	var req dto.VerifyOTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] VerifyOTPHandler - invalid request for user_id: %s, reason: %v", userID, err)
+		log.Printf("[ERROR] Verify OTP | Payload permintaan tidak valid \nuser id: %s \nAlasan: %v", userID, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request",
+			Message: "invalid request payload",
 			Detail:  err.Error(),
 		})
 		return
@@ -179,37 +169,37 @@ func (h *AuthHandler) VerifyOTPHandler(c *gin.Context) {
 
 	resp, err := h.AuthService.VerifyOTP(userID, req.OTP, ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] VerifyOTPHandler - OTP verification failed for user_id: %s, otp: %s, ip: %s, reason: %v",
-			userID, req.OTP, ipAddress, err)
+		log.Printf("[ERROR] Verify OTP | Gagal memverifikasi OTP \nuser id: %s \nIP: %s \nAlasan: %v", userID, ipAddress, err)
 		c.JSON(http.StatusUnauthorized, dto.Error{
-			Message: "unauthorized",
+			Message: "unauthorized, invalid or expired OTP",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] VerifyOTPHandler - OTP verified successfully for user_id: %s from IP: %s",
-		userID, ipAddress)
+	log.Printf("[INFO] VerifyOTP | OTP berhasil diverifikasi \nuser id: %s \nIP: %s)", userID, ipAddress)
 	c.JSON(http.StatusOK, resp)
 }
 
 // ResendOTPHandler godoc
+// @ID ResendOTPHandler
 // @Summary Resend OTP
-// @Description Resend the OTP code for user verification (e.g., if the previous code expired or was not received).
+// @Description Resend a new OTP code for user verification (used when the previous code expired or wasn't received).
 // @Tags Authentication
+// @Accept json
 // @Produce json
 // @Param user_id path string true "User ID (UUID)"
 // @Success 200 {object} dto.ResendOTPResponse "OTP resent successfully"
-// @Failure 400 {object} dto.Error "Invalid user_id"
-// @Failure 500 {object} dto.Error "Failed to resend OTP"
+// @Failure 400 {object} dto.Error "Invalid user ID"
+// @Failure 500 {object} dto.Error "Internal server error while resending OTP"
 // @Router /api/resend-otp/{user_id} [post]
 func (h *AuthHandler) ResendOTPHandler(c *gin.Context) {
 	userIDParam := c.Param("user_id")
 	userID, err := uuid.Parse(userIDParam)
 	if err != nil {
-		log.Printf("[ERROR] ResendOTPHandler - invalid user_id: %s, reason: %v", userIDParam, err)
+		log.Printf("[ERROR] Resend OTP | user id: %s tidak valid \nAlasan: %v", userIDParam, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user_id",
+			Message: "user id tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -222,35 +212,36 @@ func (h *AuthHandler) ResendOTPHandler(c *gin.Context) {
 
 	resp, err := h.AuthService.ResendOTP(userID, ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] ResendOTPHandler - failed to resend OTP for user_id: %s, reason: %v", userID, err)
+		log.Printf("[ERROR] Resend OTP | Gagal mengirim ulang OTP \nuser id: %s \nIP: %s \nAlasan: %v", userID, ipAddress, err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to resend otp",
+			Message: "gagal mengirim ulang OTP",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[SUCCESS] ResendOTPHandler - OTP resent for user_id: %s from IP %s", userID, ipAddress)
+	log.Printf("[INFO] Resend OTP - OTP berhasil dikirim ulang \nuser id: %s \nIP: %s", userID, ipAddress)
 	c.JSON(http.StatusOK, dto.ResendOTPResponse{
 		Message: resp.Message,
 	})
 }
 
 // LogoutHandler godoc
-// @Security ApiKeyAuth
+// @ID LogoutHandler
 // @Summary Logout user
-// @Description Invalidate the user's current session token, effectively logging them out of the system.
+// @Description Invalidate the user's current session token to log them out securely.
 // @Tags Authentication
+// @Security BearerToken
+// @Accept json
 // @Produce json
 // @Success 200 {object} dto.Success "Logout successful"
-// @Failure 401 {object} dto.Error "Unauthorized, missing or invalid authorization header"
-// @Failure 500 {object} dto.Error "Logout failed due to internal server error"
+// @Failure 401 {object} dto.Error "Unauthorized — missing or invalid authorization header"
+// @Failure 500 {object} dto.Error "Internal server error during logout process"
 // @Router /api/logout [post]
-
 func (h *AuthHandler) LogoutHandler(c *gin.Context) {
 	authHeader := c.GetHeader("Authorization")
 	if authHeader == "" {
-		log.Printf("[ERROR] LogoutHandler - missing authorization header")
+		log.Println("[ERROR] Logout | missing authorization header")
 		c.JSON(http.StatusUnauthorized, dto.Error{
 			Message: "unauthorized",
 			Detail:  "authorization header is missing",
@@ -260,7 +251,7 @@ func (h *AuthHandler) LogoutHandler(c *gin.Context) {
 
 	tokenParts := strings.SplitN(authHeader, " ", 2)
 	if len(tokenParts) != 2 || strings.ToLower(tokenParts[0]) != "bearer" {
-		log.Printf("[ERROR] LogoutHandler - invalid authorization header format: %s", authHeader)
+		log.Printf("[ERROR] Logout | invalid authorization header format: %s", authHeader)
 		c.JSON(http.StatusUnauthorized, dto.Error{
 			Message: "unauthorized",
 			Detail:  "invalid authorization header format",
@@ -269,24 +260,22 @@ func (h *AuthHandler) LogoutHandler(c *gin.Context) {
 	}
 
 	tokenStr := tokenParts[1]
-
 	ipAddress := utils.GetIPAddress(c.Request)
 	if ipAddress == "" {
 		ipAddress = "unknown"
 	}
 
 	if err := h.AuthService.Logout(tokenStr, ipAddress); err != nil {
-		log.Printf("[ERROR] LogoutHandler - failed to logout, token: %s, reason: %v", tokenStr, err)
+		log.Printf("[ERROR] Logout | Logout gagal \nToken: %s \nAlasan: %v", tokenStr, err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "logout failed",
+			Message: "logout gagal",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] LogoutHandler - user with token %s logged out successfully from IP %s", tokenStr, ipAddress)
-
+	log.Printf("[INFO] Logout | user berhasil logout \nIP: %s", ipAddress)
 	c.JSON(http.StatusOK, dto.Success{
-		Message: "logout successful",
+		Message: "logout berhasil",
 	})
 }

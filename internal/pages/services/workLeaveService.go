@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"humadify/config"
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
 	"humadify/internal/utils"
@@ -15,10 +16,9 @@ import (
 )
 
 type WorkLeaveServiceInterface interface {
-	LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error
-	CreateWorkLeave(userID, employeeID, companyProfileID uuid.UUID, req dto.CreateWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error)
+	CreateWorkLeave(ctx context.Context, userID, employeeID, companyProfileID uuid.UUID, req dto.CreateWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error)
 	HistoryWorkLeaveEmployee(ctx context.Context, userID, employeeID, companyProfileID uuid.UUID) (*dto.DataWorkLeave, error)
-	DataLeaveTicket(ctx context.Context, employeeID, companyProfileID uuid.UUID) (*dto.LeaveTicketSummary, error)
+	GetLeaveBalanceByEmployeeID(ctx context.Context, companyID, employeeID uuid.UUID, year int) (*dto.LeaveBalanceInfo, error)
 }
 
 type WorkLeaveService struct {
@@ -33,46 +33,13 @@ func NewWorkLeaveService(db *gorm.DB, cfg *config.Config) WorkLeaveServiceInterf
 	}
 }
 
-func (s *WorkLeaveService) LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error {
-	var employee models.Employee
-	var employeeName string
-
-	if err := tx.First(&employee, "user_id = ?", userID).Error; err == nil {
-		employeeName = employee.FullName
-	} else {
-		employeeName = "New User"
-	}
-
-	logEntry := models.LogAction{
-		ID:               uuid.New(),
-		UserID:           &userID,
-		CompanyProfileID: &companyProfileID,
-		Action:           fmt.Sprintf("%s by %s", action, employeeName),
-		IPAddress:        ipAddress,
-		DateTime:         time.Now(),
-	}
-
-	if err := tx.Create(&logEntry).Error; err != nil {
-		return fmt.Errorf("failed to create log entry: %w", err)
-	}
-
-	return nil
-}
-
-func (s *WorkLeaveService) CreateWorkLeave(userID, employeeID, companyProfileID uuid.UUID, req dto.CreateWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error) {
+func (s *WorkLeaveService) CreateWorkLeave(ctx context.Context, userID, employeeID, companyProfileID uuid.UUID, req dto.CreateWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error) {
 
 	loc, _ := time.LoadLocation("Asia/Jakarta")
+	startDate := req.StartDate.In(loc)
+	endDate := req.EndDate.In(loc)
 
-	// 🔹 Validasi & parsing tanggal
-	startDate, err := time.ParseInLocation("02/01/2006", req.StartDate, loc)
-	if err != nil {
-		return nil, fmt.Errorf("invalid start date format (expected DD/MM/YYYY)")
-	}
-	endDate, err := time.ParseInLocation("02/01/2006", req.EndDate, loc)
-	if err != nil {
-		return nil, fmt.Errorf("invalid end date format (expected DD/MM/YYYY)")
-	}
-
+	// Validasi tanggal
 	if endDate.Before(startDate) {
 		return nil, fmt.Errorf("end date cannot be before start date")
 	}
@@ -80,13 +47,13 @@ func (s *WorkLeaveService) CreateWorkLeave(userID, employeeID, companyProfileID 
 	totalDays := int(endDate.Sub(startDate).Hours()/24) + 1
 	currentYear := startDate.Year()
 
-	var leaveTicket models.LeaveTicket
-	if err := s.DB.Where("employee_id = ? AND leave_type = ? AND year = ?",
-		employeeID, req.LeaveType, currentYear).
+	// Ambil leave balance
+	var leaveTicket models.LeaveBalance
+	if err := s.DB.WithContext(ctx).
+		Where("employee_id = ? AND year = ?", employeeID, currentYear).
 		First(&leaveTicket).Error; err != nil {
-
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("leave ticket not found for this employee and leave type")
+			return nil, fmt.Errorf("leave ticket not found for this employee")
 		}
 		return nil, fmt.Errorf("failed to fetch leave ticket: %w", err)
 	}
@@ -96,16 +63,15 @@ func (s *WorkLeaveService) CreateWorkLeave(userID, employeeID, companyProfileID 
 		return nil, fmt.Errorf("not enough leave quota (remaining: %d days)", remaining)
 	}
 
-	var objectName string
-	var presignedURL string
+	var objectName, presignedURL string
 	if req.File != nil && req.File.Size > 0 {
-		uploadRes, err := utils.UploadFileToMinio(context.Background(), req.File, "work-leave/"+req.File.Filename)
+		uploadRes, err := utils.UploadFileToMinio(ctx, req.File, "work-leave/"+req.File.Filename)
 		if err != nil {
 			return nil, fmt.Errorf("failed to upload file: %w", err)
 		}
 		objectName = uploadRes.ObjectName
 
-		url, err := utils.GeneratePresignedURL(context.Background(), objectName, 24*time.Hour)
+		url, err := utils.GeneratePresignedURL(ctx, objectName, 24*time.Hour)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate presigned url: %w", err)
 		}
@@ -114,12 +80,12 @@ func (s *WorkLeaveService) CreateWorkLeave(userID, employeeID, companyProfileID 
 
 	var resp dto.WorkLeavePayload
 
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		workLeave := models.WorkLeave{
 			ID:               uuid.New(),
 			CompanyProfileID: companyProfileID,
 			EmployeeID:       employeeID,
-			LeaveTicketID:    leaveTicket.ID,
+			LeaveBalanceID:   leaveTicket.ID,
 			Type:             req.LeaveType,
 			Reason:           req.Reason,
 			StartDate:        startDate,
@@ -137,12 +103,11 @@ func (s *WorkLeaveService) CreateWorkLeave(userID, employeeID, companyProfileID 
 		}
 
 		var employee models.Employee
-		if err := tx.Preload("User").
-			First(&employee, "id = ?", employeeID).Error; err != nil {
+		if err := tx.Preload("User").First(&employee, "id = ?", employeeID).Error; err != nil {
 			return fmt.Errorf("failed to fetch employee: %w", err)
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID,
+		if err := utils.LogAction(tx, userID, companyProfileID,
 			fmt.Sprintf("create work leave (%s) for %s", req.LeaveType, employee.FullName),
 			ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
@@ -151,11 +116,11 @@ func (s *WorkLeaveService) CreateWorkLeave(userID, employeeID, companyProfileID 
 		resp = dto.WorkLeavePayload{
 			ID:               workLeave.ID.String(),
 			EmployeeID:       employee.ID.String(),
-			EmployeeName:     employee.FullName,
 			CompanyProfileID: companyProfileID.String(),
+			EmployeeName:     employee.FullName,
 			LeaveType:        workLeave.Type,
-			StartDate:        workLeave.StartDate.Format("02 January 2006"),
-			EndDate:          workLeave.EndDate.Format("02 January 2006"),
+			StartDate:        helpers.DateFormat(workLeave.StartDate),
+			EndDate:          helpers.DateFormat(workLeave.EndDate),
 			Used:             leaveTicket.Used,
 			MaxQuantity:      leaveTicket.MaxQuantity,
 			TotalDay:         workLeave.TotalDay,
@@ -179,7 +144,7 @@ func (s *WorkLeaveService) HistoryWorkLeaveEmployee(ctx context.Context, userID,
 
 	var workLeaves []models.WorkLeave
 	if err := s.DB.
-		Preload("LeaveTicket").
+		Preload("LeaveBalance").
 		Preload("Employee").
 		Preload("Approver").
 		Where("employee_id = ? AND company_profile_id = ?", employeeID, companyProfileID).
@@ -206,9 +171,9 @@ func (s *WorkLeaveService) HistoryWorkLeaveEmployee(ctx context.Context, userID,
 		}
 
 		var used, maxQty int
-		if wl.LeaveTicket != nil {
-			used = wl.LeaveTicket.Used
-			maxQty = wl.LeaveTicket.MaxQuantity
+		if wl.LeaveBalance != nil {
+			used = wl.LeaveBalance.Used
+			maxQty = wl.LeaveBalance.MaxQuantity
 		}
 
 		payload := dto.WorkLeavePayload{
@@ -216,8 +181,8 @@ func (s *WorkLeaveService) HistoryWorkLeaveEmployee(ctx context.Context, userID,
 			EmployeeID:       wl.EmployeeID.String(),
 			CompanyProfileID: wl.CompanyProfileID.String(),
 			EmployeeName:     wl.Employee.FullName,
-			StartDate:        wl.StartDate.Format("02 January 2006"),
-			EndDate:          wl.EndDate.Format("02 January 2006"),
+			StartDate:        helpers.DateFormat(wl.StartDate),
+			EndDate:          helpers.DateFormat(wl.EndDate),
 			LeaveType:        wl.Type,
 			Used:             used,
 			MaxQuantity:      maxQty,
@@ -240,28 +205,34 @@ func (s *WorkLeaveService) HistoryWorkLeaveEmployee(ctx context.Context, userID,
 	return response, nil
 }
 
-func (s *WorkLeaveService) DataLeaveTicket(ctx context.Context, employeeID, companyProfileID uuid.UUID) (*dto.LeaveTicketSummary, error) {
-	var tickets []models.LeaveTicket
-	if err := s.DB.
-		Where("employee_id = ? AND company_profile_id = ?", employeeID, companyProfileID).
-		Find(&tickets).Error; err != nil {
-		return nil, fmt.Errorf("failed to fetch leave tickets: %w", err)
+func (s *WorkLeaveService) GetLeaveBalanceByEmployeeID(ctx context.Context, companyID, employeeID uuid.UUID, year int) (*dto.LeaveBalanceInfo, error) {
+	var lb models.LeaveBalance
+
+	// Gunakan WithContext untuk passing ctx ke GORM
+	err := s.DB.WithContext(ctx).
+		Where("company_profile_id = ? AND employee_id = ? AND year = ?", companyID, employeeID, year).
+		First(&lb).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, fmt.Errorf("leave balance not found for employee %s", employeeID)
+		}
+		return nil, err
 	}
 
-	if len(tickets) == 0 {
-		return nil, fmt.Errorf("no leave tickets found")
+	// Hitung totalQuantity
+	totalQuantity := lb.MaxQuantity - lb.Used
+	if totalQuantity < 0 {
+		totalQuantity = 0
 	}
 
-	var leaveTypes []string
-	for _, t := range tickets {
-		leaveTypes = append(leaveTypes, t.LeaveType)
+	// Mapping ke DTO
+	result := &dto.LeaveBalanceInfo{
+		ID:            lb.ID.String(),
+		EmployeeID:    lb.EmployeeID.String(),
+		MaxQuantity:   fmt.Sprintf("%d", lb.MaxQuantity),
+		Used:          fmt.Sprintf("%d", lb.Used),
+		TotalQuantity: fmt.Sprintf("%d", totalQuantity),
 	}
 
-	response := &dto.LeaveTicketSummary{
-		LeaveType:   leaveTypes,
-		Used:        tickets[0].Used,
-		MaxQuantity: tickets[0].MaxQuantity,
-	}
-
-	return response, nil
+	return result, nil
 }

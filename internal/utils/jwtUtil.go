@@ -11,28 +11,50 @@ import (
 )
 
 type CustomClaims struct {
-	UserID           string                 `json:"user_id"`
-	EmployeeID       string                 `json:"employee_id"`
-	CompanyProfileID string                 `json:"company_profile_id"`
-	RoleID           string                 `json:"role_id"`
-	Role             string                 `json:"role"`
-	Attr             map[string]interface{} `json:"attr"`
+	UserID           string   `json:"user_id"`
+	EmployeeID       string   `json:"employee_id"`
+	CompanyProfileID string   `json:"company_profile_id"`
+	RoleID           string   `json:"role_id"`
+	Role             string   `json:"role"`
+	Permissions      []string `json:"permissions"`
 	jwt.RegisteredClaims
 }
 
-func GenerateJWT(userID, roleName, companyProfileID, roleID, employeeID string, attr map[string]interface{}) (string, error) {
+func GenerateJWT(userID string, roleName string, companyProfileID string, roleID string, employeeID string, permissions []string) (string, error) {
+
 	claims := CustomClaims{
-		UserID:     userID,
-		EmployeeID: employeeID,
-		CompanyProfileID:  companyProfileID,
-		RoleID:     roleID,
-		Role:       roleName,
-		Attr:       attr,
+		UserID:           userID,
+		EmployeeID:       employeeID,
+		CompanyProfileID: companyProfileID,
+		RoleID:           roleID,
+		Role:             roleName,
+		Permissions:      permissions,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ID:        uuid.NewString(),
 			Issuer:    "hcmosi-backend",
 			Audience:  []string{"hcmosi-frontend"},
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(config.Cfg.JWTSecretBytes)
+}
+
+func GenerateRefreshToken(userID string, roleName string, companyProfileID string, roleID string, employeeID string, permissions []string) (string, error) {
+	claims := CustomClaims{
+		UserID:           userID,
+		EmployeeID:       employeeID,
+		CompanyProfileID: companyProfileID,
+		RoleID:           roleID,
+		Role:             roleName,
+		Permissions:      permissions,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        uuid.NewString(),
+			Issuer:    "hcmosi-backend",
+			Audience:  []string{"hcmosi-frontend"},
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(7 * 24 * time.Hour)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}

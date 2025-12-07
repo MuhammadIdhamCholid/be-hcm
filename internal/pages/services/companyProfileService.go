@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"humadify/config"
 	"humadify/database"
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
 	"humadify/internal/utils"
@@ -20,6 +20,8 @@ import (
 
 type CompanyProfileServiceInterface interface {
 	LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error
+
+	GetCompanyForUser(ctx context.Context, user *models.User) (dto.CompanyInfo, error)
 
 	UpdateCompanyPicture(userID, employeeID, companyID uuid.UUID, req *dto.CompanyPictureUpdate, ipAddress string) (*dto.CompanyProfileResponse, error)
 	UpdateCompanyInformation(userID, employeeID, companyID uuid.UUID, req *dto.CompanyInformationUpdate, ipAddress string) (*dto.CompanyProfileResponse, error)
@@ -43,13 +45,6 @@ func NewCompanyProfileService(db *gorm.DB, cfg *config.Config) CompanyProfileSer
 	}
 }
 
-func safeString(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // func generateMinioPublicURL(objectPath string) string {
 // 	if objectPath == "" {
 // 		return ""
@@ -60,6 +55,56 @@ func safeString(s *string) string {
 // 		objectPath,
 // 	)
 // }
+
+func (s *CompanyProfileService) GetCompanyForUser(ctx context.Context, user *models.User) (dto.CompanyInfo, error) {
+	var ci dto.CompanyInfo
+
+	if user == nil || user.CompanyProfileID == nil {
+		return ci, nil
+	}
+
+	var company models.CompanyProfile
+	if err := s.DB.WithContext(ctx).
+		Preload("CompanyPackageHistory", "is_active = ?", true). 
+		Where("id = ?", *user.CompanyProfileID).
+		First(&company).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ci, nil
+		}
+		return ci, fmt.Errorf("failed fetch company: %w", err)
+	}
+
+	var startDate, endDate string
+	var packageName string
+
+	var activePackage *models.CompanyPackageHistory
+	for i := range company.CompanyPackageHistory {
+		if company.CompanyPackageHistory[i].IsActive {
+			activePackage = &company.CompanyPackageHistory[i]
+			break
+		}
+	}
+	if activePackage != nil {
+		startDate = helpers.DateFormat(activePackage.StartDate)
+		endDate = helpers.DateFormat(*activePackage.EndDate)
+		if activePackage.Package != nil {
+			packageName = activePackage.Package.Name
+		}
+	}
+
+	ci = dto.CompanyInfo{
+		ID:            company.ID.String(),
+		CompanyName:   company.Name,
+		EmployeeCount: company.EmployeeCount,
+		IsActive:      activePackage != nil && activePackage.IsActive,
+		IsTrial:       activePackage != nil && activePackage.IsTrial,
+		StartDate:     startDate,
+		EndDate:       endDate,
+		PackageName:   packageName,
+	}
+
+	return ci, nil
+}
 
 func (s *CompanyProfileService) LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error {
 	var employee models.Employee
@@ -156,7 +201,7 @@ func (s *CompanyProfileService) UpdateCompanyPicture(userID, employeeID, company
 		// ===== Build Response =====
 		resp = &dto.CompanyProfileResponse{
 			ID:            company.ID.String(),
-			IDCompany:     safeString(company.IDCompany),
+			IDCompany:     helpers.SafeStringPtr(company.IDCompany),
 			Name:          company.Name,
 			EmployeeCount: company.EmployeeCount,
 			PackageName: func() string {
@@ -191,21 +236,14 @@ func (s *CompanyProfileService) UpdateCompanyInformation(userID, employeeID, com
 			return fmt.Errorf("company not found: %w", err)
 		}
 
-		capitalize := func(s string) string {
-			if s == "" {
-				return s
-			}
-			return strings.ToUpper(s[:1]) + s[1:]
-		}
-
 		if req.Name != nil {
-			company.Name = capitalize(*req.Name)
+			company.Name = helpers.Capitalize(*req.Name)
 		}
 		if req.FoundedYear != nil {
 			company.FoundedYear = req.FoundedYear
 		}
 		if req.BussinessType != nil {
-			company.BussinessType = capitalize(*req.BussinessType)
+			company.BussinessType = helpers.Capitalize(*req.BussinessType)
 		}
 		if req.Email != nil {
 			company.EmailAddress = req.Email
@@ -248,16 +286,16 @@ func (s *CompanyProfileService) UpdateCompanyInformation(userID, employeeID, com
 		resp = &dto.CompanyProfileResponse{
 			ID:          company.ID.String(),
 			Name:        company.Name,
-			FoundedYear: safeString(req.FoundedYear),
-			Email:       safeString(company.EmailAddress),
-			Telephone:   safeString(company.PhoneNumberCompany),
-			Website:     safeString(company.Website),
-			NPWP:        safeString(company.NPWP),
-			RegionCode:  safeString(company.RegionCode),
-			Address:     safeString(company.Address),
-			Instagram:   safeString(company.Instagram),
-			Facebook:    safeString(company.Facebook),
-			Youtube:     safeString(company.Youtube),
+			FoundedYear: helpers.SafeStringPtr(req.FoundedYear),
+			Email:       helpers.SafeStringPtr(company.EmailAddress),
+			Telephone:   helpers.SafeStringPtr(company.PhoneNumberCompany),
+			Website:     helpers.SafeStringPtr(company.Website),
+			NPWP:        helpers.SafeStringPtr(company.NPWP),
+			RegionCode:  helpers.SafeStringPtr(company.RegionCode),
+			Address:     helpers.SafeStringPtr(company.Address),
+			Instagram:   helpers.SafeStringPtr(company.Instagram),
+			Facebook:    helpers.SafeStringPtr(company.Facebook),
+			Youtube:     helpers.SafeStringPtr(company.Youtube),
 		}
 		return nil
 	})
@@ -304,10 +342,10 @@ func (s *CompanyProfileService) UpdateOwnerInformation(userID, employeeID, compa
 		resp = &dto.CompanyProfileResponse{
 			ID:               company.ID.String(),
 			Name:             company.Name,
-			OwnerName:        safeString(company.OwnerName),
-			OwnerPosition:    safeString(company.OwnerPosition),
-			OwnerEmail:       safeString(company.OwnerEmail),
-			OwnerPhoneNumber: safeString(company.OwnerPhoneNumber),
+			OwnerName:        helpers.SafeStringPtr(company.OwnerName),
+			OwnerPosition:    helpers.SafeStringPtr(company.OwnerPosition),
+			OwnerEmail:       helpers.SafeStringPtr(company.OwnerEmail),
+			OwnerPhoneNumber: helpers.SafeStringPtr(company.OwnerPhoneNumber),
 		}
 
 		return nil
@@ -542,19 +580,6 @@ func (s *CompanyProfileService) DataCompanyProfile(companyID uuid.UUID) (*dto.Co
 		activePackage = &company.CompanyPackageHistory[0]
 	}
 
-	getString := func(s *string) string {
-		if s != nil {
-			return *s
-		}
-		return ""
-	}
-	getDate := func(t *time.Time) string {
-		if t != nil {
-			return t.Format("02 January 2006")
-		}
-		return ""
-	}
-
 	var coverURL, pictureURL string
 	if company.CoverPicture != "" {
 		url, err := utils.GeneratePresignedURL(ctx, company.CoverPicture, 24*time.Hour)
@@ -571,7 +596,7 @@ func (s *CompanyProfileService) DataCompanyProfile(companyID uuid.UUID) (*dto.Co
 
 	resp := &dto.CompanyProfileResponse{
 		ID:            company.ID.String(),
-		IDCompany:     getString(company.IDCompany),
+		IDCompany:     helpers.DerefString(company.IDCompany),
 		Name:          company.Name,
 		EmployeeCount: int(employeeCount),
 		CoverPicture:  coverURL,
@@ -585,30 +610,30 @@ func (s *CompanyProfileService) DataCompanyProfile(companyID uuid.UUID) (*dto.Co
 		}(),
 		IsActive:         activePackage != nil && activePackage.IsActive,
 		BussinessType:    company.BussinessType,
-		FoundedYear:      getString(company.FoundedYear),
-		Email:            getString(company.EmailAddress),
-		Telephone:        getString(company.PhoneNumberCompany),
-		Website:          getString(company.Website),
-		NPWP:             getString(company.NPWP),
-		RegionCode:       getString(company.RegionCode),
-		Address:          getString(company.Address),
-		Instagram:        getString(company.Instagram),
-		Facebook:         getString(company.Facebook),
-		Youtube:          getString(company.Youtube),
-		OwnerName:        getString(company.OwnerName),
-		OwnerPosition:    getString(company.OwnerPosition),
-		OwnerEmail:       getString(company.OwnerEmail),
-		OwnerPhoneNumber: getString(company.OwnerPhoneNumber),
+		FoundedYear:      helpers.DerefString(company.FoundedYear),
+		Email:            helpers.DerefString(company.EmailAddress),
+		Telephone:        helpers.DerefString(company.PhoneNumberCompany),
+		Website:          helpers.DerefString(company.Website),
+		NPWP:             helpers.DerefString(company.NPWP),
+		RegionCode:       helpers.DerefString(company.RegionCode),
+		Address:          helpers.DerefString(company.Address),
+		Instagram:        helpers.DerefString(company.Instagram),
+		Facebook:         helpers.DerefString(company.Facebook),
+		Youtube:          helpers.DerefString(company.Youtube),
+		OwnerName:        helpers.DerefString(company.OwnerName),
+		OwnerPosition:    helpers.DerefString(company.OwnerPosition),
+		OwnerEmail:       helpers.DerefString(company.OwnerEmail),
+		OwnerPhoneNumber: helpers.DerefString(company.OwnerPhoneNumber),
 		File:             fileData,
 		StartDate: func() string {
 			if activePackage != nil {
-				return activePackage.StartDate.Format("02 January 2006")
+				return helpers.DateFormat(activePackage.StartDate)
 			}
 			return ""
 		}(),
 		EndDate: func() string {
 			if activePackage != nil {
-				return getDate(activePackage.EndDate)
+				return helpers.DateFormat(*activePackage.EndDate)
 			}
 			return ""
 		}(),

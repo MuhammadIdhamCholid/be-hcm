@@ -25,17 +25,18 @@ func NewCompleteProfileHandler(completeProfileService services.CompleteProfileSe
 }
 
 // CompleteProfileHandler godoc
-// @Security ApiKeyAuth
+// @ID CompleteProfileHandler
 // @Summary Complete user profile
 // @Description Completes the user profile by updating necessary fields. Requires authentication.
-// @Tags Complete Profile
+// @Tags Complete-Profile
+// @Security BearerToken
 // @Accept json
 // @Produce json
 // @Param user_id path string true "User ID"
 // @Param payload body dto.CompleteProfileRequest true "Complete Profile Request"
-// @Success 200 {object} dto.CompleteProfileResponse "Profile completed successfully"
+// @Success 200 {object} dto.AuthResponse "Profile completed successfully"
 // @Failure 400 {object} dto.Error "Invalid request"
-// @Failure 401 {object} dto.Error "Unauthorized / missing or invalid user_id"
+// @Failure 401 {object} dto.Error "Unauthorized or missing/invalid user_id"
 // @Failure 500 {object} dto.Error "Failed to complete profile"
 // @Router /api/complete-profile/{user_id} [post]
 func (h *CompleteProfileHandler) CompleteProfileHandler(c *gin.Context) {

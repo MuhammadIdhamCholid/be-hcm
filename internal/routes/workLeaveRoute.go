@@ -52,7 +52,7 @@ func WorkLeaveRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB)
 	)
 	{
 		workLeave.GET(
-			"/leave-ticket/:employee_id",
+			"/leave-balance/:employee_id",
 			workLeaveHandler.DataLeaveTicketEmployeeHandler,
 			WithPermission("work-leave", "read"),
 			middleware.CasbinMiddleware(enforcer),
@@ -64,7 +64,7 @@ func WorkLeaveRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB)
 			middleware.CasbinMiddleware(enforcer),
 		)
 		workLeave.POST(
-			"/create",
+			"/:employee_id/create",
 			workLeaveHandler.CreateWorkLeaveHandler,
 			WithPermission("work-leave", "create"),
 			middleware.CasbinMiddleware(enforcer),

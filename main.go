@@ -1,13 +1,36 @@
 // @title HCMOSI Backend API
 // @version 1.0
-// @description API untuk autentikasi dan dashboard HCMOSI
+// @description API untuk HCMOSI
 // @termsOfService http://swagger.io/terms/
 
 // @contact.name Gustian Prayoga Januar
 // @contact.email gustianprayoga305@gmail.com
 
-// @BasePath /api
+// @host localhost:8080
+// @BasePath /
 // @schemes http
+
+// @securityDefinitions.apikey BearerToken
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and JWT token. Example: "Bearer {token}"
+
+// @tag.name Authentication
+// @tag.name Complete-Profile
+// @tag.name Applicant-Management
+// @tag.name Employee-Management
+// @tag.name Attendance-Management
+// @tag.name Department-Management
+// @tag.name Job-Vacancy-Management
+// @tag.name Shift-Management
+// @tag.name Work-Leave-Management
+// @tag.name Employee-Profile
+// @tag.name Company-Profile
+// @tag.name Attendance
+// @tag.name Role-And-Permission
+// @tag.name Work-Leave
+// @tag.name Work-Plan-And-Work-Task
+// @tag.name Landing-Page
 
 package main
 
@@ -51,6 +74,7 @@ func main() {
 		// --- Company-related & role-based tables ---
 		&models.Role{},
 		&models.Permission{},
+		&models.RolePermission{},
 		&models.CompanyPackageHistory{},
 
 		// --- Organization structure ---
@@ -60,13 +84,14 @@ func main() {
 
 		// --- Shift and Employee tables ---
 		&models.Shift{},
+		&models.AttendanceRule{},
 		&models.Employee{},
 		&models.EmployeeShift{},
 
 		// --- Operational / transactional tables ---
 		&models.WorkPlan{},
 		&models.WorkTask{},
-		&models.LeaveTicket{},
+		&models.LeaveBalance{},
 		&models.WorkLeave{},
 		&models.Attendance{},
 		&models.LogAction{},
@@ -127,7 +152,7 @@ func main() {
 }
 
 func refreshTickets(db *gorm.DB) error {
-	var tickets []models.LeaveTicket
+	var tickets []models.LeaveBalance
 	if err := db.Find(&tickets).Error; err != nil {
 		return err
 	}
@@ -140,12 +165,12 @@ func refreshTickets(db *gorm.DB) error {
 			t.UpdatedAt = time.Now()
 
 			if err := db.Save(&t).Error; err != nil {
-				fmt.Printf("Failed to update ticket for employee %s type %s: %v\n", t.EmployeeID, t.LeaveType, err)
+				fmt.Printf("Failed to update ticket for employee %s: %v\n", t.EmployeeID, err)
 			} else {
-				fmt.Printf("Ticket updated for employee %s type %s: reset used to 0 for year %d\n", t.EmployeeID, t.LeaveType, t.Year)
+				fmt.Printf("Ticket updated for employee %s : reset used to 0 for year %d\n", t.EmployeeID, t.Year)
 			}
 		} else {
-			fmt.Printf("Ticket for employee %s type %s is up-to-date (%d remaining)\n", t.EmployeeID, t.LeaveType, remaining)
+			fmt.Printf("Ticket for employee %s is up-to-date (%d remaining)\n", t.EmployeeID, remaining)
 		}
 	}
 

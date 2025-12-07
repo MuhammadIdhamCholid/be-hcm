@@ -1,77 +1,63 @@
 package dto
 
-//
-// ────────────────────────────────────────────────
-//   AUTH REQUEST DTO
-// ────────────────────────────────────────────────
-//
-
-// login email and password
 type LoginRequest struct {
 	Email    string `json:"email" binding:"required,email" example:"jono@example.com"`
 	Password string `json:"password" binding:"required" example:"password"`
 }
 
-// login with OAuth (Google)
 type OAuthLoginRequest struct {
 	Token string `json:"token" binding:"required"`
 }
 
-// Verify OTP
 type VerifyOTPRequest struct {
 	OTP string `json:"otp" binding:"required,len=6"`
 }
 
-//
-// ────────────────────────────────────────────────
-//   USER PAYLOAD (COMMON STRUCTS)
-// ────────────────────────────────────────────────
-//
 
-type UserPayload struct {
-	UserID     string `json:"userId" example:"1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"`
-	EmployeeID string `json:"employeeId" example:"1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"`
-	CompanyID  string `json:"companyId,omitempty" example:"1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"`
-	RoleID     string `json:"roleId,omitempty" example:"1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"`
-	Name       string `json:"name" example:"Jono"`
-	Email      string `json:"email" example:"jono@example.com"`
-	Role       string `json:"role" example:"admin"`
-	IsVerified bool   `json:"isVerified"`
+type CompleteProfileRequest struct {
+	Name        string `json:"name" binding:"required" example:"Jono"`
+	PhoneNumber string `json:"phoneNumber" binding:"required" example:"081234567890"`
+	CompanyName string `json:"companyName" binding:"required" example:"PT. ABC"`
 }
 
-//
-// ────────────────────────────────────────────────
-//   AUTH RESPONSE DTO
-// ────────────────────────────────────────────────
-//
-
-// response login
-type LoginResponse struct {
-	IsNew        bool        `json:"isNew"`
-	RequiresOTP  bool        `json:"requiresOTP"`
+type AuthResponse struct {
+	AccessToken  string      `json:"accessToken"`
+	RefreshToken string      `json:"refreshToken"`
+	OtpRequest   bool        `json:"otpRequest"`
 	NeedsProfile bool        `json:"needsProfile"`
-	Data         UserPayload `json:"data"`
+	UserInfo     UserInfo    `json:"userInfo"`
+	CompanyInfo  CompanyInfo `json:"companyInfo"`
 }
 
-// response verify otp
-type VerifyOTPResponse struct {
-	AccessToken  string `json:"accessToken"`
-	UserID       string `json:"userId"`
-	Name         string `json:"name"`
-	Email        string `json:"email"`
-	Role         string `json:"role"`
-	NeedsProfile bool   `json:"needsProfile"`
+type UserInfo struct {
+	ID         string           `json:"id"`
+	EmployeeID string           `json:"employeeId"`
+	Name       string           `json:"name"`
+	Email      string           `json:"email"`
+	Role       string           `json:"role"`
+	Permission []PermissionInfo `json:"permission"`
+	Verified   bool             `json:"verified"`
+}
+
+type CompanyInfo struct {
+	ID            string `json:"id"`
+	IsActive      bool   `json:"isActive"`
+	IsTrial       bool   `json:"isTrial"`
+	CompanyName   string `json:"companyName"`
+	EmployeeCount int    `json:"employeeCount"`
+	StartDate     string `json:"startDate"`
+	EndDate       string `json:"endDate"`
+	PackageName   string `json:"packageName"`
+}
+
+type ResendOTPResponse struct {
+	Message string `json:"message" example:"OTP resent successfully"`
 }
 
 // response verify otp
 type VerifyOTPPasswordResponse struct {
 	Message    string `json:"message" example:"OTP verified successfully"`
 	ResetToken string `json:"resetToken" example:"jwt-token-for-reset-password"`
-}
-
-// response send otp
-type ResendOTPResponse struct {
-	Message string `json:"message" example:"OTP resent successfully"`
 }
 
 

@@ -27,7 +27,7 @@ func HaversineDistance(lat1, lon1, lat2, lon2 float64) float64 {
 	return R * c
 }
 
-func IsWithinRadius(lat1, lon1 float64, shift *models.Shift) bool {
+func IsWithinRadius(lat1, lon1 float64, shift *models.AttendanceRule) bool {
     if shift.OfficeLatitude == nil || shift.OfficeLongitude == nil {
         return true
     }

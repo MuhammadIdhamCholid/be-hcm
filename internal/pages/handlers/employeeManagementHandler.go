@@ -7,6 +7,7 @@ import (
 	"humadify/internal/pages/services"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -23,111 +24,25 @@ func NewEmployeeManagementHandler(employeeManagementService services.EmployeeMan
 	}
 }
 
-// AssignShiftToEmployeesHandler godoc
-// @Security ApiKeyAuth
-// @Summary Assign shift to multiple employees
-// @Description Assign a specific shift to one or more employees within the authenticated user's company.
-// @Tags Employee Management
-// @Accept json
-// @Produce json
-// @Param payload body dto.AssignShiftRequest true "Shift assignment request"
-// @Success 200 {object} dto.EmployeePayload "Shift assigned successfully"
-// @Failure 400 {object} dto.Error "Invalid request payload or parameters"
-// @Failure 401 {object} dto.Error "Unauthorized"
-// @Failure 500 {object} dto.Error "Internal server error"
-// @Router /api/employee/assign-shift [post]
-func (h *EmployeeManagementHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
-	var req dto.AssignShiftRequest
-
-	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-
-	ipAddress := c.ClientIP()
-	if ipAddress == "" {
-		ipAddress = "unknown"
-	}
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid user ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	companyProfileID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid company ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid request payload: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request payload",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if len(req.EmployeeIDs) == 0 {
-		log.Println("[ERROR] AssignShiftToEmployeesHandler - employeeIds cannot be empty")
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "employeeIds cannot be empty",
-			Detail:  "at least one employee must be selected",
-		})
-		return
-	}
-
-	resp, err := h.EmployeeManagementService.AssignShiftToEmployees(userID, employeeID, companyProfileID, req, ipAddress)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - failed to assign shift: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "failed to assign shift to employees",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	log.Printf("[INFO] AssignShiftToEmployeesHandler - assigned shift '%s' to %d employees (userID: %s, companyID: %s)", req.ShiftID, len(req.EmployeeIDs), userIDStr, companyIDStr)
-	c.JSON(http.StatusOK, resp)
-}
 
 // CreateEmployeeHandler godoc
-// @Security ApiKeyAuth
+// @ID CreateEmployeeHandler
+// @Security BearerToken
 // @Summary Create a new employee
 // @Description Create a new employee within the authenticated user's company.
-// @Tags Employee Management
+// @Tags Employee-Management
 // @Accept json
 // @Produce json
-// @Param payload body dto.EmployeeCreateRequest true "Employee creation request"
+// @Param payload body dto.EmployeeRequest true "Employee creation request"
 // @Success 200 {object} dto.EmployeePayload "Employee created successfully"
 // @Failure 400 {object} dto.Error "Invalid request payload or parameters"
 // @Failure 401 {object} dto.Error "Unauthorized"
 // @Failure 500 {object} dto.Error "Internal server error"
 // @Router /api/employee/create [post]
 func (h *EmployeeManagementHandler) CreateEmployeeHandler(c *gin.Context) {
-	var req dto.EmployeeCreateRequest
+	var req dto.EmployeeRequest
 
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
 
 	ipAddress := c.ClientIP()
@@ -140,16 +55,6 @@ func (h *EmployeeManagementHandler) CreateEmployeeHandler(c *gin.Context) {
 		log.Printf("[ERROR] CreateEmployeeHandler - invalid user ID: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] CreateEmployeeHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
 			Detail:  err.Error(),
 		})
 		return
@@ -174,7 +79,7 @@ func (h *EmployeeManagementHandler) CreateEmployeeHandler(c *gin.Context) {
 		return
 	}
 
-	resp, err := h.EmployeeManagementService.CreateEmployee(userID, employeeID, companyProfileID, req, ipAddress)
+	resp, err := h.EmployeeManagementService.CreateEmployee(userID, companyProfileID, req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] CreateEmployeeHandler - failed to create employee: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
@@ -189,21 +94,23 @@ func (h *EmployeeManagementHandler) CreateEmployeeHandler(c *gin.Context) {
 }
 
 // UpdateEmployeeHandler godoc
-// @Security ApiKeyAuth
+// @ID UpdateEmployeeHandler
 // @Summary Update an employee
 // @Description Update an employee's information within the authenticated user's company.
-// @Tags Employee Management
+// @Security BearerToken
+// @Tags Employee-Management
 // @Accept json
 // @Produce json
-// @Param payload body dto.EmployeeUpdateRequest true "Employee update request"
+// @Param payload body dto.EmployeeRequest true "Employee update request"
+// @Param employee_id path string true "Employee ID (UUID)"
 // @Success 200 {object} dto.EmployeePayload "Employee updated successfully"
 // @Failure 400 {object} dto.Error "Invalid request payload or parameters"
 // @Failure 401 {object} dto.Error "Unauthorized"
 // @Failure 500 {object} dto.Error "Internal server error"
 // @Router /api/employee/update/{employee_id} [put]
 func (h *EmployeeManagementHandler) UpdateEmployeeHandler(c *gin.Context) {
-	var req dto.EmployeeUpdateRequest
-	param := middleware.GetEmployeeID(c)
+	var req dto.EmployeeRequest
+	param := c.Param("employee_id")
 
 	userIDStr := middleware.GetUserID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
@@ -224,7 +131,7 @@ func (h *EmployeeManagementHandler) UpdateEmployeeHandler(c *gin.Context) {
 
 	employeeID, err := uuid.Parse(param)
 	if err != nil {
-		log.Printf("[ERROR] DeleteEmployeeHandler - invalid employee ID: %v", err)
+		log.Printf("[ERROR] UpdateEmployeeHandler - invalid employee ID: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid employee ID",
 			Detail:  err.Error(),
@@ -266,27 +173,31 @@ func (h *EmployeeManagementHandler) UpdateEmployeeHandler(c *gin.Context) {
 }
 
 // DeleteEmployeeHandler godoc
-// @Security ApiKeyAuth
+// @ID DeleteEmployeeHandler
+// @Security BearerToken
 // @Summary Delete an employee
 // @Description Delete an employee from the authenticated user's company by employee ID.
-// @Tags Employee Management
+// @Tags Employee-Management
 // @Accept json
 // @Produce json
+// @Param employee_id path string true "Employee ID (UUID)"
 // @Success 200 {object} dto.Success "Employee deleted successfully"
 // @Failure 400 {object} dto.Error "Invalid request parameters"
 // @Failure 401 {object} dto.Error "Unauthorized"
 // @Failure 500 {object} dto.Error "Internal server error"
 // @Router /api/employee/delete/{employee_id} [delete]
 func (h *EmployeeManagementHandler) DeleteEmployeeHandler(c *gin.Context) {
-	param := middleware.GetEmployeeID(c)
+	param := c.Param("employee_id")
 
 	userIDStr := middleware.GetUserID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
+
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
 		ipAddress = "unknown"
 	}
 
+	// Parse userID
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		log.Printf("[ERROR] DeleteEmployeeHandler - invalid user ID: %v", err)
@@ -297,16 +208,7 @@ func (h *EmployeeManagementHandler) DeleteEmployeeHandler(c *gin.Context) {
 		return
 	}
 
-	employeeID, err := uuid.Parse(param)
-	if err != nil {
-		log.Printf("[ERROR] DeleteEmployeeHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
+	// Parse companyProfileID
 	companyProfileID, err := uuid.Parse(companyIDStr)
 	if err != nil {
 		log.Printf("[ERROR] DeleteEmployeeHandler - invalid company ID: %v", err)
@@ -317,7 +219,19 @@ func (h *EmployeeManagementHandler) DeleteEmployeeHandler(c *gin.Context) {
 		return
 	}
 
-	if err := h.EmployeeManagementService.DeleteEmployee(userID, employeeID, companyProfileID, ipAddress); err != nil {
+	// Parse employeeID
+	employeeID, err := uuid.Parse(param)
+	if err != nil {
+		log.Printf("[ERROR] DeleteEmployeeHandler - invalid employeeID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid employee ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	err = h.EmployeeManagementService.DeleteEmployee(userID, employeeID, companyProfileID, ipAddress)
+	if err != nil {
 		log.Printf("[ERROR] DeleteEmployeeHandler - failed to delete employee: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "failed to delete employee",
@@ -326,7 +240,8 @@ func (h *EmployeeManagementHandler) DeleteEmployeeHandler(c *gin.Context) {
 		return
 	}
 
-	log.Printf("[INFO] DeleteEmployeeHandler - deleted employee ID %s by user %s in company %s", param, userIDStr, companyIDStr)
+	log.Printf("[INFO] DeleteEmployeeHandler - deleted employee ID %s by user %s in company %s",
+		param, userIDStr, companyIDStr)
 
 	c.JSON(http.StatusOK, dto.Success{
 		Message: fmt.Sprintf("Employee %s deleted successfully", param),
@@ -334,10 +249,11 @@ func (h *EmployeeManagementHandler) DeleteEmployeeHandler(c *gin.Context) {
 }
 
 // DataEmployeesHandler godoc
-// @Security ApiKeyAuth
+// @ID DataEmployeesHandler
 // @Summary Get all employees
 // @Description Retrieve all employees for the authenticated user's company.
-// @Tags Employee Management
+// @Security BearerToken
+// @Tags Employee-Management
 // @Accept json
 // @Produce json
 // @Success 200 {object} dto.DataEmployee "List of employees"
@@ -388,10 +304,11 @@ func (h *EmployeeManagementHandler) DataEmployeesHandler(c *gin.Context) {
 }
 
 // DetailEmployeeHandler godoc
-// @Security ApiKeyAuth
+// @ID DetailEmployeeHandler
 // @Summary Get employee detail
-// @Description Retrieve detailed information of a specific employee by employee ID.
-// @Tags Employee Management
+// @Description Retrieve detailed information of a specific employee by employee ID
+// @Tags Employee-Management
+// @Security BearerToken
 // @Accept json
 // @Produce json
 // @Param employee_id path string true "Employee ID"
@@ -406,10 +323,9 @@ func (h *EmployeeManagementHandler) DetailEmployeeHandler(c *gin.Context) {
 	param := c.Param("employee_id")
 
 	companyIDStr := middleware.GetCompanyProfileID(c)
-
 	companyID, err := uuid.Parse(companyIDStr)
 	if err != nil {
-		log.Printf("[ERROR] GetEmployeeDetailHandler - invalid company ID format: %v", err)
+		log.Printf("[ERROR] DetailEmployeeHandler - invalid company ID format: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid company id format",
 			Detail:  err.Error(),
@@ -419,7 +335,7 @@ func (h *EmployeeManagementHandler) DetailEmployeeHandler(c *gin.Context) {
 
 	employeeID, err := uuid.Parse(param)
 	if err != nil {
-		log.Printf("[ERROR] GetEmployeeDetailHandler - invalid parameter employee ID format: %v", err)
+		log.Printf("[ERROR] DetailEmployeeHandler - invalid parameter employee ID format: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid employee id format",
 			Detail:  err.Error(),
@@ -430,7 +346,7 @@ func (h *EmployeeManagementHandler) DetailEmployeeHandler(c *gin.Context) {
 	resp, err := h.EmployeeManagementService.DetailEmployee(ctx, employeeID, companyID)
 	if err != nil {
 		if err.Error() == "employee not found" {
-			log.Printf("[ERROR] GetEmployeeDetailHandler - employee not found: %v", err)
+			log.Printf("[WARN] DetailEmployeeHandler - employee not found: %v", err)
 			c.JSON(http.StatusNotFound, dto.Error{
 				Message: "employee not found",
 				Detail:  err.Error(),
@@ -438,7 +354,7 @@ func (h *EmployeeManagementHandler) DetailEmployeeHandler(c *gin.Context) {
 			return
 		}
 
-		log.Printf("[ERROR] GetEmployeeDetailHandler - failed to get employee: %v", err)
+		log.Printf("[ERROR] DetailEmployeeHandler - failed to get employee: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
 			Message: "failed to get employee",
 			Detail:  err.Error(),
@@ -446,15 +362,16 @@ func (h *EmployeeManagementHandler) DetailEmployeeHandler(c *gin.Context) {
 		return
 	}
 
-	log.Printf("[INFO] GetEmployeeDetailHandler - fetched employee %s for company %s", param, companyIDStr)
+	log.Printf("[INFO] DetailEmployeeHandler - fetched employee %s for company %s", param, companyIDStr)
 	c.JSON(http.StatusOK, resp)
 }
 
 // GenerateEmployeeTemplateHandler godoc
-// @Security ApiKeyAuth
+// @ID GenerateEmployeeTemplateHandler
 // @Summary Generate employee template
 // @Description Generate an Excel template for bulk employee import
-// @Tags Employee Management
+// @Security BearerToken
+// @Tags Employee-Management
 // @Accept json
 // @Produce application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 // @Success 200 {file} file "Employee template generated successfully"
@@ -464,7 +381,6 @@ func (h *EmployeeManagementHandler) DetailEmployeeHandler(c *gin.Context) {
 func (h *EmployeeManagementHandler) GenerateEmployeeTemplateHandler(c *gin.Context) {
 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
 		ipAddress = "unknown"
@@ -490,17 +406,7 @@ func (h *EmployeeManagementHandler) GenerateEmployeeTemplateHandler(c *gin.Conte
 		return
 	}
 
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] GenerateEmployeeTemplateHandler - invalid employeeID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	fileBuffer, err := h.EmployeeManagementService.GenerateEmployeeTemplate(userID, employeeID, companyProfileID, ipAddress)
+	fileBuffer, err := h.EmployeeManagementService.GenerateEmployeeTemplate(userID, companyProfileID, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] GenerateEmployeeTemplateHandler - failed to generate employee template: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
@@ -518,21 +424,23 @@ func (h *EmployeeManagementHandler) GenerateEmployeeTemplateHandler(c *gin.Conte
 }
 
 // ImportEmployeesHandler godoc
-// @Security ApiKeyAuth
-// @Summary Import employees from Excel
-// @Description Import employees using an Excel file upload
-// @Tags Employee Management
+// @ID ImportEmployeesHandler
+// @Summary Import Employees from Excel
+// @Description Import multiple employees into the company database using an Excel (.xlsx) file.
+// @Tags Employee-Management
+// @Security BearerToken
 // @Accept multipart/form-data
-// @Param file formData file true "Excel file"
 // @Produce json
+// @Param file formData file true "Excel file to import (.xlsx)"
 // @Success 200 {object} dto.EmployeePayload "Employees imported successfully"
 // @Failure 400 {object} dto.Error "Invalid file or UUID"
+// @Failure 401 {object} dto.Error "Unauthorized - missing or invalid credentials"
 // @Failure 500 {object} dto.Error "Failed to import employees"
 // @Router /api/employee/import [post]
 func (h *EmployeeManagementHandler) ImportEmployeesHandler(c *gin.Context) {
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
-		log.Printf("[ERROR] ImportEmployeesHandler - no file uploaded: %v", err)
+		log.Printf("[ERROR] ImportEmployeesHandler - missing file: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "file is required",
 			Detail:  err.Error(),
@@ -542,18 +450,22 @@ func (h *EmployeeManagementHandler) ImportEmployeesHandler(c *gin.Context) {
 
 	src, err := fileHeader.Open()
 	if err != nil {
-		log.Printf("[ERROR] ImportEmployeesHandler - failed to open file: %v", err)
+		log.Printf("[ERROR] ImportEmployeesHandler - failed to open uploaded file: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "failed to open uploaded file",
 			Detail:  err.Error(),
 		})
 		return
 	}
-	defer src.Close()
+	defer func() {
+		if cerr := src.Close(); cerr != nil {
+			log.Printf("[WARN] ImportEmployeesHandler - failed to close file: %v", cerr)
+		}
+	}()
 
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
+
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
 		ipAddress = "unknown"
@@ -561,19 +473,26 @@ func (h *EmployeeManagementHandler) ImportEmployeesHandler(c *gin.Context) {
 
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
-		log.Printf("[WARN] ImportEmployeesHandler - invalid user ID: %v", err)
+		log.Printf("[ERROR] ImportEmployeesHandler - invalid user ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid user ID",
+			Detail:  err.Error(),
+		})
+		return
 	}
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[WARN] ImportEmployeesHandler - invalid employee ID: %v", err)
-	}
+
 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
 	if err != nil {
-		log.Printf("[WARN] ImportEmployeesHandler - invalid company ID: %v", err)
+		log.Printf("[ERROR] ImportEmployeesHandler - invalid company ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid company ID",
+			Detail:  err.Error(),
+		})
+		return
 	}
 
 	result, err := h.EmployeeManagementService.ImportEmployees(
-		userID, employeeID, companyProfileID, ipAddress, src,
+		userID, companyProfileID, ipAddress, src,
 	)
 	if err != nil {
 		log.Printf("[ERROR] ImportEmployeesHandler - failed to import employees: %v", err)
@@ -584,39 +503,50 @@ func (h *EmployeeManagementHandler) ImportEmployeesHandler(c *gin.Context) {
 		return
 	}
 
-	log.Printf("[INFO] ImportEmployeesHandler - imported employees for company %s (file: %s)", companyProfileIDStr, fileHeader.Filename)
+	log.Printf("[INFO] ImportEmployeesHandler - successfully imported employees for company %s (file: %s)", companyProfileIDStr, fileHeader.Filename)
 
 	c.JSON(http.StatusOK, result)
 }
 
 // ExportEmployeesHandler godoc
-// @Security ApiKeyAuth
-// @Summary Export employees to Excel
-// @Description Export all employees of a company as an Excel file
-// @Tags Employee Management
+// @ID ExportEmployeesHandler
+// @Summary Export Employees to Excel
+// @Description Export all employees belonging to the authenticated company as an Excel (.xlsx) file.
+// @Tags Employee-Management
+// @Security BearerToken
 // @Produce application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 // @Success 200 {file} file "Employees exported successfully"
-// @Failure 400 {object} dto.Error "Invalid company ID"
+// @Failure 400 {object} dto.Error "Invalid company profile ID"
+// @Failure 401 {object} dto.Error "Unauthorized - missing or invalid credentials"
 // @Failure 500 {object} dto.Error "Failed to export employees"
 // @Router /api/employee/export [get]
 func (h *EmployeeManagementHandler) ExportEmployeesHandler(c *gin.Context) {
+	ctx := c.Request.Context()
 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
-	companyProfileID, err := uuid.Parse(companyProfileIDStr)
-	if err != nil {
-		log.Printf("[ERROR] ExportEmployeesHandler - invalid companyProfileID: %v", err)
-		c.JSON(http.StatusBadRequest, gin.H{
-			"message": "invalid company profile ID",
-			"detail":  err.Error(),
+	if companyProfileIDStr == "" {
+		log.Println("[ERROR] ExportEmployeesHandler - missing companyProfileID in context")
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "missing company profile ID",
 		})
 		return
 	}
 
-	buf, err := h.EmployeeManagementService.ExportEmployees(companyProfileID)
+	companyProfileID, err := uuid.Parse(companyProfileIDStr)
+	if err != nil {
+		log.Printf("[ERROR] ExportEmployeesHandler - invalid companyProfileID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid company profile ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	buf, err := h.EmployeeManagementService.ExportEmployees(ctx, companyProfileID)
 	if err != nil {
 		log.Printf("[ERROR] ExportEmployeesHandler - failed to export employees: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "failed to export employees",
-			"detail":  err.Error(),
+		c.JSON(http.StatusInternalServerError, dto.Error{
+			Message: "failed to export employees",
+			Detail:  err.Error(),
 		})
 		return
 	}
@@ -625,28 +555,48 @@ func (h *EmployeeManagementHandler) ExportEmployeesHandler(c *gin.Context) {
 	c.Header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, fileName))
 	c.Header("Content-Transfer-Encoding", "binary")
-	c.Header("Cache-Control", "no-cache")
+	c.Header("Cache-Control", "no-cache, no-store, must-revalidate")
+	c.Header("Pragma", "no-cache")
+	c.Header("Expires", "0")
 
-	c.Writer.Write(buf.Bytes())
+	if _, err := c.Writer.Write(buf.Bytes()); err != nil {
+		log.Printf("[ERROR] ExportEmployeesHandler - failed to write response: %v", err)
+	}
 }
 
 // SearchEmployeesHandler godoc
-// @Security ApiKeyAuth
-// @Summary Search employees
-// @Description Search employees by name or other attributes using a query string
-// @Tags Employee Management
+// @ID SearchEmployeesHandler
+// @Summary Search Employees
+// @Description Search employees by name, email, or other attributes using a query string.
+// @Tags Employee-Management
+// @Security BearerToken
 // @Accept json
 // @Produce json
-// @Param q query string true "Search query"
-// @Success 200 {object} dto.DataEmployee "Search results"
-// @Failure 400 {object} dto.Error "Invalid user ID or company ID"
+// @Param q query string true "Search query (e.g. employee name, email)"
+// @Success 200 {object} dto.DataEmployee "List of matching employees"
+// @Failure 400 {object} dto.Error "Invalid request parameters or missing query"
+// @Failure 401 {object} dto.Error "Unauthorized - missing or invalid credentials"
 // @Failure 500 {object} dto.Error "Failed to search employees"
 // @Router /api/employee/search [get]
 func (h *EmployeeManagementHandler) SearchEmployeesHandler(c *gin.Context) {
-	searchQuery := c.Query("q")
+	searchQuery := strings.TrimSpace(c.Query("q"))
+	if searchQuery == "" {
+		log.Println("[WARN] SearchEmployeesHandler - empty search query")
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "query parameter 'q' is required",
+		})
+		return
+	}
+
+	if len(searchQuery) < 2 {
+		log.Printf("[WARN] SearchEmployeesHandler - query too short: %q", searchQuery)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "search query must be at least 2 characters long",
+		})
+		return
+	}
 
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 
 	userID, err := uuid.Parse(userIDStr)
@@ -659,18 +609,17 @@ func (h *EmployeeManagementHandler) SearchEmployeesHandler(c *gin.Context) {
 		return
 	}
 
-	employeeID, _ := uuid.Parse(employeeIDStr)
 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
 	if err != nil {
-		log.Printf("[ERROR] SearchEmployeesHandler - invalid company Profile ID: %v", err)
+		log.Printf("[ERROR] SearchEmployeesHandler - invalid company profile ID: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company Profile ID",
+			Message: "invalid company profile ID",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	resp, err := h.EmployeeManagementService.SearchEmployees(userID, employeeID, companyProfileID, searchQuery)
+	resp, err := h.EmployeeManagementService.SearchEmployees(userID, companyProfileID, searchQuery)
 	if err != nil {
 		log.Printf("[ERROR] SearchEmployeesHandler - failed to search employees: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
@@ -680,7 +629,7 @@ func (h *EmployeeManagementHandler) SearchEmployeesHandler(c *gin.Context) {
 		return
 	}
 
-	log.Printf("[INFO] SearchEmployeesHandler - found %d employees for query '%s'", resp.Count, searchQuery)
+	log.Printf("[INFO] SearchEmployeesHandler - found %d employees for query %q", resp.Count, searchQuery)
 	c.JSON(http.StatusOK, dto.DataEmployee{
 		Count: resp.Count,
 		Data:  resp.Data,

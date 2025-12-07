@@ -22,12 +22,12 @@ func NewWorkLeaveManagementHandler(workLeaveManagementService services.WorkLeave
 }
 
 // DetailWorkLeaveHandler godoc
-// @Security ApiKeyAuth
+// @ID detailWorkLeaveHandler
+// @Security BearerToken
 // @Summary Get work leave detail
 // @Description Retrieve detailed information of a specific work leave by its ID for a company
-// @Tags Work Leave Management
+// @Tags Work-Leave-Management
 // @Produce json
-// @Param company_id path string true "Company ID"
 // @Param work_leave_id path string true "Work Leave ID"
 // @Success 200 {object} dto.WorkLeavePayload "Work leave detail retrieved successfully"
 // @Failure 400 {object} dto.Error "Invalid company or work leave ID"
@@ -69,86 +69,92 @@ func (h *WorkLeaveManagementHandler) DetailWorkLeaveHandler(c *gin.Context) {
 }
 
 // ApproveOrRejectWorkLeaveHandler godoc
-// @Security ApiKeyAuth
+// @ID approveOrRejectWorkLeaveHandler
+// @Security BearerToken
 // @Summary Approve or reject a work leave
 // @Description Approve or reject a specific work leave request
-// @Tags Work Leave Management
+// @Tags Work-Leave-Management
 // @Accept json
 // @Produce json
-// @Param id path string true "Work Leave ID"
+// @Param work_leave_id path string true "Work Leave ID (UUID)"
 // @Param request body dto.ApproveWorkLeaveRequest true "Approve or reject payload"
 // @Success 200 {object} dto.WorkLeavePayload "Work leave approved or rejected successfully"
 // @Failure 400 {object} dto.Error "Invalid user, company, or work leave ID / invalid request body"
 // @Failure 500 {object} dto.Error "Failed to approve or reject work leave"
 // @Router /api/work-leave-management/approved/{work_leave_id} [put]
 func (h *WorkLeaveManagementHandler) ApproveOrRejectWorkLeaveHandler(c *gin.Context) {
-	userIDStr := middleware.GetUserID(c)
-	companyProfileIDStr := middleware.GetCompanyProfileID(c)
-	workLeaveIDStr := c.Param("work_leave_id")
-	ipAddress := c.ClientIP()
-	if ipAddress == "" {
-		ipAddress = "unknown"
-	}
+    workLeaveIDStr := c.Param("work_leave_id")
+    userIDStr := middleware.GetUserID(c)
+	employeeIDStr := middleware.GetEmployeeID(c)
+    companyProfileIDStr := middleware.GetCompanyProfileID(c)
 
-	userID, err := uuid.Parse(userIDStr)
+    ipAddress := c.ClientIP()
+    if ipAddress == "" {
+        ipAddress = "unknown"
+    }
+
+    // Validate UUID
+    userID, err := uuid.Parse(userIDStr)
+    if err != nil {
+        log.Printf("[ERROR] invalid user ID: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid user ID", Detail: err.Error()})
+        return
+    }
+
+	employeeID, err := uuid.Parse(employeeIDStr)
 	if err != nil {
-		log.Printf("[ERROR] ApproveOrRejectWorkLeaveHandler - invalid user ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
+		log.Printf("[ERROR] invalid employee ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid employee ID", Detail: err.Error()})
 		return
 	}
 
-	companyProfileID, err := uuid.Parse(companyProfileIDStr)
-	if err != nil {
-		log.Printf("[ERROR] ApproveOrRejectWorkLeaveHandler - invalid company profile ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company profile ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
+    companyProfileID, err := uuid.Parse(companyProfileIDStr)
+    if err != nil {
+        log.Printf("[ERROR] invalid companyProfileID: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid company profile ID", Detail: err.Error()})
+        return
+    }
 
-	workLeaveID, err := uuid.Parse(workLeaveIDStr)
-	if err != nil {
-		log.Printf("[ERROR] ApproveOrRejectWorkLeaveHandler - invalid work leave ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid work leave ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
+    workLeaveID, err := uuid.Parse(workLeaveIDStr)
+    if err != nil {
+        log.Printf("[ERROR] invalid workLeaveID: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid work leave ID", Detail: err.Error()})
+        return
+    }
 
-	var req dto.ApproveWorkLeaveRequest
-	if err := c.ShouldBind(&req); err != nil {
-		log.Printf("[ERROR] ApproveOrRejectWorkLeaveHandler - invalid request body: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request body",
-			Detail:  err.Error(),
-		})
-		return
-	}
+    // Bind Request
+    var req dto.ApproveWorkLeaveRequest
+    if err := c.ShouldBindJSON(&req); err != nil {
+        log.Printf("[ERROR] invalid request body: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid request body", Detail: err.Error()})
+        return
+    }
 
-	resp, err := h.WorkLeaveManagementService.ApproveOrRejectWorkLeave(userID, workLeaveID, companyProfileID, req, ipAddress)
-	if err != nil {
-		log.Println("[ERROR] ApproveOrRejectWorkLeaveHandler - failed to approve or reject work leave:", err)
-		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to approve or reject work leave",
-			Detail:  err.Error(),
-		})
-		return
-	}
+    log.Printf("[INFO] Approve request: user=%s company=%s workLeave=%s status=%s",
+        userID, companyProfileID, workLeaveID, req.Status)
 
-	log.Printf("[INFO] ApproveOrRejectWorkLeaveHandler - work leave approved or rejected successfully")
-	c.JSON(http.StatusOK, resp)
+    // FIX URUTAN PARAM !!!
+    resp, err := h.WorkLeaveManagementService.
+        ApproveWorkLeave(userID, employeeID, companyProfileID, workLeaveID, req, ipAddress)
+    if err != nil {
+        log.Printf("[ERROR] approve failed: %v", err)
+        c.JSON(http.StatusInternalServerError, dto.Error{
+            Message: "failed to approve or reject",
+            Detail:  err.Error(),
+        })
+        return
+    }
+
+    log.Printf("[INFO] Work leave processed successfully")
+    c.JSON(http.StatusOK, resp)
 }
 
 // DataWorkLeavesHandler godoc
-// @Security ApiKeyAuth
+// @ID dataWorkLeavesHandler
+// @Security BearerToken
 // @Summary List all work leaves
 // @Description Retrieve all work leave records for the authenticated company
-// @Tags Work Leave Management
+// @Tags Work-Leave-Management
 // @Produce json
 // @Success 200 {object} dto.DataWorkLeave "Work leaves fetched successfully"
 // @Failure 400 {object} dto.Error "Invalid company profile ID"

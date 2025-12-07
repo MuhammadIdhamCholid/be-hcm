@@ -20,6 +20,7 @@ func NewForgotPasswordHandler(forgotPasswordService services.ForgotPasswordServi
 }
 
 // ForgotPasswordHandler godoc
+// @ID ForgotPasswordHandler
 // @Tags Authentication
 // @Summary Request forgot password OTP
 // @Description Sends an OTP to the user's email to start the forgot password process
@@ -33,9 +34,9 @@ func NewForgotPasswordHandler(forgotPasswordService services.ForgotPasswordServi
 func (h *ForgotPasswordHandler) ForgotPasswordHandler(c *gin.Context) {
 	var req dto.ForgotPasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] ForgotPasswordHandler - invalid request: %v", err)
+		log.Printf("[ERROR] Forgot Password | Payload permintaan tidak valid: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request",
+			Message: "Payload permintaan tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -48,19 +49,20 @@ func (h *ForgotPasswordHandler) ForgotPasswordHandler(c *gin.Context) {
 	resp, err := h.ForgotPasswordService.RequestForgotPassword(req, ipAddress)
 
 	if err != nil {
-		log.Printf("[ERROR] ForgotPasswordHandler - failed to send OTP for email: %s, reason: %v", req.Email, err)
+		log.Printf("[ERROR] Forgot Password | Gagal mengirim OTP ke email: %s \nIP: %s \nAlasan: %v", req.Email, ipAddress, err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to send OTP",
+			Message: "Gagal mengirim OTP ke email",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] ForgotPasswordHandler - OTP sent successfully to email: %s", req.Email)
+	log.Printf("[INFO] Forgot Password | OTP berhasil dikirim ke email: %s \nIP: %s", req.Email, ipAddress)
 	c.JSON(http.StatusOK, resp)
 }
 
 // VerifyOTPForgotPasswordHandler godoc
+// @ID VerifyOTPForgotPasswordHandler
 // @Tags Authentication
 // @Summary Verify OTP for forgot password
 // @Description Verifies the OTP sent to the user's email for password reset
@@ -77,9 +79,9 @@ func (h *ForgotPasswordHandler) VerifyOTPForgotPasswordHandler(c *gin.Context) {
 	userIDParam := c.Param("user_id")
 	userID, err := uuid.Parse(userIDParam)
 	if err != nil {
-		log.Printf("[ERROR] VerifyOTPForgotPasswordHandler - invalid user_id: %s, reason: %v", userIDParam, err)
+		log.Printf("[ERROR] Verify OTP Forgot Password | user id: %s tidak valid \nAlasan: %v", userIDParam, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid userId",
+			Message: "user id tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -92,9 +94,9 @@ func (h *ForgotPasswordHandler) VerifyOTPForgotPasswordHandler(c *gin.Context) {
 
 	var req dto.VerifyOTPRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] VerifyOTPForgotPasswordHandler - invalid request for user_id: %s, reason: %v", userID, err)
+		log.Printf("[ERROR] Verify OTP Forgot Password | user id: %s request tidak valid \nAlasan: %v", userID, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request",
+			Message: "request tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -106,19 +108,20 @@ func (h *ForgotPasswordHandler) VerifyOTPForgotPasswordHandler(c *gin.Context) {
 
 	resp, err := h.ForgotPasswordService.VerifyOTPPassword(verifyReq, userID, ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] VerifyOTPForgotPasswordHandler - OTP verification failed for user_id: %s, otp: %s, reason: %v", userID, req.OTP, err)
+		log.Printf("[ERROR] Verify OTP Forgot Password | Gagal mengverifikasi OTP untuk user id: %s \nIP: %s \nOTP: %s \nAlasan: %v", userID, ipAddress, req.OTP, err)
 		c.JSON(http.StatusUnauthorized, dto.Error{
-			Message: "invalid otp",
+			Message: "invalid OTP",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] VerifyOTPForgotPasswordHandler - OTP verified successfully for user_id: %s", userID)
+	log.Printf("[INFO] Verify OTP Forgot Password | verifikasi OTP berhasil untuk user id: %s \nIP: %s", userID, ipAddress)
 	c.JSON(http.StatusOK, resp)
 }
 
 // ResendOTPForgotPasswordHandler godoc
+// @ID ResendOTPForgotPasswordHandler
 // @Tags Authentication
 // @Summary Resend OTP for forgot password
 // @Description Resends a new OTP to the user's email for password reset
@@ -133,9 +136,9 @@ func (h *ForgotPasswordHandler) ResendOTPForgotPasswordHandler(c *gin.Context) {
 	userIDParam := c.Param("user_id")
 	userID, err := uuid.Parse(userIDParam)
 	if err != nil {
-		log.Printf("[ERROR] ResendOTPForgotPasswordHandler - invalid user_id: %s, reason: %v", userIDParam, err)
+		log.Printf("[ERROR] Resend OTP Forgot Password | user id: %s tidak valid \nAlasan: %v", userIDParam, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user_id",
+			Message: "user id tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -147,19 +150,20 @@ func (h *ForgotPasswordHandler) ResendOTPForgotPasswordHandler(c *gin.Context) {
 	}
 	resp, err := h.ForgotPasswordService.ResendOTPPassword(userID, ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] ResendOTPForgotPasswordHandler - failed to resend OTP for user_id: %s, reason: %v", userID, err)
+		log.Printf("[ERROR] Resend OTP Forgot Password | Gagal mengirim ulang OTP untuk user id: %s \nIP: %s \nAlasan: %v", userID, ipAddress , err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to resend otp",
+			Message: "gagal mengirim ulang OTP",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[SUCCESS] ResendOTPForgotPasswordHandler - OTP resent successfully for user_id: %s", userID)
+	log.Printf("[SUCCESS] Resend OTP Forgot Password | OTP berhasil dikirim ulang untuk user id: %s", userID)
 	c.JSON(http.StatusOK, resp)
 }
 
 // ResetPasswordHandler godoc
+// @ID ResetPasswordHandler
 // @Tags Authentication
 // @Summary Reset user password
 // @Description Resets the user's password using a valid token after OTP verification
@@ -176,9 +180,9 @@ func (h *ForgotPasswordHandler) ResetPasswordHandler(c *gin.Context) {
 
 	var req dto.ResetPasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] ResetPasswordHandler - invalid request, token: %s, reason: %v", token, err)
+		log.Printf("[ERROR] Reset Password | Request tidak valid \nToken: %s \nAlasan: %v", token, err)
 		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request",
+			Message: "request tidak valid",
 			Detail:  err.Error(),
 		})
 		return
@@ -190,14 +194,14 @@ func (h *ForgotPasswordHandler) ResetPasswordHandler(c *gin.Context) {
 	}
 	resp, err := h.ForgotPasswordService.ResetPassword(token, req, ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] ResetPasswordHandler - failed to reset password, token: %s, reason: %v", token, err)
+		log.Printf("[ERROR] Reset Password | Gagal mereset password \nIP: %s \ntoken: %s \nAlasan: %v", ipAddress, token, err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to reset password",
+			Message: "gagal mereset password",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[SUCCESS] ResetPasswordHandler - password reset successfully for token: %s", token)
+	log.Printf("[SUCCESS] Reset Password | Password berhasil direset \nIP: %s \nToken: %s", ipAddress, token)
 	c.JSON(http.StatusOK, resp)
 }

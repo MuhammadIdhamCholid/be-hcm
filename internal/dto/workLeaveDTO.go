@@ -1,12 +1,23 @@
 package dto
 
-import "mime/multipart"
+import (
+	"mime/multipart"
+	"time"
+)
+
+type LeaveBalanceInfo struct {
+	ID            string `json:"id"`
+	EmployeeID    string `json:"employeeId"`
+	MaxQuantity   string `json:"maxQuantity"`
+	TotalQuantity string `json:"quantity"`
+	Used          string `json:"used"`
+}
 
 type CreateWorkLeaveRequest struct {
 	LeaveType string                `form:"leaveType" json:"leaveType" binding:"required"`
 	Reason    string                `form:"reason" json:"reason" binding:"required"`
-	StartDate string                `form:"startDate" json:"startDate" binding:"required"`
-	EndDate   string                `form:"endDate" json:"endDate" binding:"required"`
+	StartDate time.Time             `form:"startDate" json:"startDate" binding:"required"`
+	EndDate   time.Time             `form:"endDate" json:"endDate" binding:"required"`
 	File      *multipart.FileHeader `form:"file" json:"-" binding:"omitempty"`
 }
 
@@ -46,7 +57,6 @@ type DataWorkLeave struct {
 }
 
 type LeaveTicketSummary struct {
-	LeaveType   []string `json:"leaveType"`
-	Used        int      `json:"used"`
-	MaxQuantity int      `json:"maxQuantity"`
+	Used        int `json:"used"`
+	MaxQuantity int `json:"maxQuantity"`
 }

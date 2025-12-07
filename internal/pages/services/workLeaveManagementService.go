@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"humadify/config"
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
 	"humadify/internal/utils"
@@ -15,9 +16,8 @@ import (
 )
 
 type WorkLeaveManagementServiceInterface interface {
-	LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error
 	AutoCompleteFinishedLeaves() error
-	ApproveOrRejectWorkLeave(approverID, workLeaveID, companyProfileID uuid.UUID, req dto.ApproveWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error)
+	ApproveWorkLeave(userID, employeeID, companyProfileID, workLeaveID uuid.UUID, req dto.ApproveWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error)
 	DataWorkLeave(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataWorkLeave, error)
 	DetailWorkLeave(ctx context.Context, companyProfileID, workLeaveID uuid.UUID) (*dto.WorkLeavePayload, error)
 }
@@ -32,32 +32,6 @@ func NewWorkLeaveManagementService(db *gorm.DB, cfg *config.Config) WorkLeaveMan
 		DB:  db,
 		Cfg: cfg,
 	}
-}
-
-func (s *WorkLeaveManagementService) LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error {
-	var employee models.Employee
-	var employeeName string
-
-	if err := tx.First(&employee, "user_id = ?", userID).Error; err == nil {
-		employeeName = employee.FullName
-	} else {
-		employeeName = "New User"
-	}
-
-	logEntry := models.LogAction{
-		ID:               uuid.New(),
-		UserID:           &userID,
-		CompanyProfileID: &companyProfileID,
-		Action:           fmt.Sprintf("%s by %s", action, employeeName),
-		IPAddress:        ipAddress,
-		DateTime:         time.Now(),
-	}
-
-	if err := tx.Create(&logEntry).Error; err != nil {
-		return fmt.Errorf("failed to create log entry: %w", err)
-	}
-
-	return nil
 }
 
 func (s *WorkLeaveManagementService) AutoCompleteFinishedLeaves() error {
@@ -88,11 +62,11 @@ func (s *WorkLeaveManagementService) AutoCompleteFinishedLeaves() error {
 				approverID = uuid.Nil
 			}
 
-			if err := s.LogAction(
+			if err := utils.LogAction(
 				tx,
 				approverID,
 				leave.CompanyProfileID,
-				fmt.Sprintf("Auto-completed leave %s for employee %s", leave.LeaveTicket.LeaveType, leave.EmployeeID),
+				fmt.Sprintf("Auto-completed leave for employee %s", leave.EmployeeID),
 				"system",
 			); err != nil {
 				return fmt.Errorf("failed to log auto-complete: %w", err)
@@ -103,114 +77,136 @@ func (s *WorkLeaveManagementService) AutoCompleteFinishedLeaves() error {
 	})
 }
 
-func (s *WorkLeaveManagementService) ApproveOrRejectWorkLeave(userID, workLeaveID, companyProfileID uuid.UUID, req dto.ApproveWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error) {
-	var resp *dto.WorkLeavePayload
+func (s *WorkLeaveManagementService) ApproveWorkLeave(userID, employeeID, companyProfileID, workLeaveID uuid.UUID, req dto.ApproveWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error) {
 
-	if req.Status != "approved" && req.Status != "rejected" {
-		return nil, fmt.Errorf("invalid status, must be 'approved' or 'rejected'")
+	tx := s.DB.Begin()
+	if tx.Error != nil {
+		return nil, tx.Error
 	}
 
-	if req.Status == "rejected" && req.Notes == "" {
-		return nil, fmt.Errorf("notes is required when rejecting leave")
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+		}
+	}()
+
+	if req.Status != "approved" && req.Status != "rejected" {
+		tx.Rollback()
+		return nil, fmt.Errorf("invalid status: %s", req.Status)
+	}
+
+	var workLeave models.WorkLeave
+	if err := tx.Where("id = ? AND company_profile_id = ?", workLeaveID, companyProfileID).
+		First(&workLeave).Error; err != nil {
+
+		tx.Rollback()
+		return nil, fmt.Errorf("work leave not found for id=%s company=%s: %w",
+			workLeaveID, companyProfileID, err)
 	}
 
 	loc, _ := time.LoadLocation("Asia/Jakarta")
 	now := time.Now().In(loc)
 
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		var workLeave models.WorkLeave
-		if err := tx.Preload("LeaveTicket").Preload("Employee").
-			First(&workLeave, "id = ? AND company_profile_id = ?", workLeaveID, companyProfileID).Error; err != nil {
-			if err == gorm.ErrRecordNotFound {
-				return fmt.Errorf("work leave not found")
-			}
-			return fmt.Errorf("failed to fetch work leave: %w", err)
+	workLeave.Status = req.Status
+	year := workLeave.StartDate.Year()
+
+	// ======================================================
+	// 🔥 FIX PENTING — ambil approver employee dari user_id
+	// ======================================================
+	var approver models.Employee
+	if err := tx.Where("user_id = ?", userID).First(&approver).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("approver employee not found: %w", err)
+	}
+
+	workLeave.ApprovedBy = &approver.ID
+	// ======================================================
+
+	var leaveBalance models.LeaveBalance
+
+	if req.Status == "approved" {
+
+		if now.After(workLeave.EndDate) {
+			workLeave.Status = "completed"
 		}
 
-		var approver models.Employee
-		if err := tx.Where("user_id = ?", userID).First(&approver).Error; err != nil {
-			return fmt.Errorf("approver not found in employees table: %w", err)
+		if err := tx.Where("employee_id = ? AND year = ?", workLeave.EmployeeID, year).
+			First(&leaveBalance).Error; err != nil {
+
+			tx.Rollback()
+			return nil, fmt.Errorf("leave balance not found: %w", err)
 		}
 
-		workLeave.Status = req.Status
-		workLeave.ApprovedBy = &approver.ID
-		workLeave.UpdatedAt = now
-
-		if req.Status == "Approved" {
-			if now.After(workLeave.EndDate) {
-				workLeave.Status = "Completed"
-			}
-
-			year := workLeave.StartDate.Year()
-			var tickets []models.LeaveTicket
-			if err := tx.Where("employee_id = ? AND year = ?", workLeave.EmployeeID, year).Find(&tickets).Error; err != nil {
-				return fmt.Errorf("failed to fetch leave tickets: %w", err)
-			}
-
-			for _, ticket := range tickets {
-				if ticket.Used < ticket.MaxQuantity {
-					ticket.Used += 1
-					if err := tx.Save(&ticket).Error; err != nil {
-						return fmt.Errorf("failed to update leave ticket %s: %w", ticket.ID.String(), err)
-					}
-				}
-			}
+		if leaveBalance.Used >= leaveBalance.MaxQuantity {
+			tx.Rollback()
+			return nil, fmt.Errorf("leave balance exhausted")
 		}
 
-		if err := tx.Save(&workLeave).Error; err != nil {
-			return fmt.Errorf("failed to update work leave: %w", err)
-		}
+		leaveBalance.Used++
+		leaveBalance.MaxQuantity--
 
-		actionMsg := fmt.Sprintf("%s work leave (%s) for %s", req.Status, workLeave.Type, workLeave.Reason)
-		if req.Status == "rejected" {
-			actionMsg += fmt.Sprintf(" with notes: %s", req.Notes)
+		if err := tx.Save(&leaveBalance).Error; err != nil {
+			tx.Rollback()
+			return nil, fmt.Errorf("failed updating leave balance: %w", err)
 		}
-		if err := s.LogAction(tx, userID, companyProfileID, actionMsg, ipAddress); err != nil {
-			return fmt.Errorf("failed to log action: %w", err)
-		}
+	}
 
-		var presignedURL *string
-		if workLeave.Files != "" {
-			url, err := utils.GeneratePresignedURL(context.Background(), workLeave.Files, 24*time.Hour)
-			if err != nil {
-				return fmt.Errorf("failed to generate presigned url for file: %w", err)
-			}
-			presignedURL = &url
-		}
+	if err := tx.Save(&workLeave).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("failed to update work leave: %w", err)
+	}
 
-		resp = &dto.WorkLeavePayload{
-			ID:               workLeave.ID.String(),
-			EmployeeID:       workLeave.EmployeeID.String(),
-			CompanyProfileID: workLeave.CompanyProfileID.String(),
-			EmployeeName:     workLeave.Employee.FullName,
-			StartDate:        workLeave.StartDate.Format("02 January 2006"),
-			EndDate:          workLeave.EndDate.Format("02 January 2006"),
-			LeaveType:        workLeave.Type,
-			Used:             workLeave.LeaveTicket.Used,
-			MaxQuantity:      workLeave.LeaveTicket.MaxQuantity,
-			TotalDay:         workLeave.TotalDay,
-			Reason:           workLeave.Reason,
-			Status:           workLeave.Status,
-			ApprovedByName:   approver.FullName,
-			IsAutoGenerated:  workLeave.IsAutoGenerated,
-			Files:            *presignedURL,
-		}
-
-		return nil
-	})
-
-	if err != nil {
+	if err := tx.Commit().Error; err != nil {
+		tx.Rollback()
 		return nil, err
 	}
 
-	return resp, nil
+	_ = s.AutoCompleteFinishedLeaves()
+
+	var employee models.Employee
+	_ = s.DB.Where("id = ?", workLeave.EmployeeID).First(&employee)
+
+	// approver sudah ada dari query sebelumnya
+
+	_ = s.DB.Where("employee_id = ? AND year = ?", workLeave.EmployeeID, year).
+		First(&leaveBalance)
+
+	totalDay := int(workLeave.EndDate.Sub(workLeave.StartDate).Hours()/24) + 1
+
+	fileURL := ""
+	if workLeave.Files != "" {
+		if url, err := utils.GeneratePresignedURL(context.Background(), workLeave.Files, 24*time.Hour); err == nil {
+			fileURL = url
+		}
+	}
+
+	payload := dto.WorkLeavePayload{
+		ID:               workLeave.ID.String(),
+		EmployeeID:       workLeave.EmployeeID.String(),
+		CompanyProfileID: workLeave.CompanyProfileID.String(),
+		EmployeeName:     employee.FullName,
+		LeaveType:        workLeave.Type,
+		StartDate:        helpers.DateFormat(workLeave.StartDate),
+		EndDate:          helpers.DateFormat(workLeave.EndDate),
+		Used:             leaveBalance.Used,
+		MaxQuantity:      leaveBalance.MaxQuantity,
+		TotalDay:         totalDay,
+		Reason:           workLeave.Reason,
+		Status:           workLeave.Status,
+		ApprovedByName:   approver.FullName,
+		IsAutoGenerated:  workLeave.IsAutoGenerated,
+		Files:            fileURL,
+	}
+
+	return &payload, nil
 }
 
 func (s *WorkLeaveManagementService) DataWorkLeave(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataWorkLeave, error) {
+
 	var workLeaves []models.WorkLeave
 
 	if err := s.DB.
-		Preload("LeaveTicket").
+		Preload("LeaveBalance").
 		Preload("Employee").
 		Preload("Approver").
 		Where("company_profile_id = ?", companyProfileID).
@@ -237,9 +233,9 @@ func (s *WorkLeaveManagementService) DataWorkLeave(ctx context.Context, companyP
 		}
 
 		var used, maxQty int
-		if wl.LeaveTicket != nil {
-			used = wl.LeaveTicket.Used
-			maxQty = wl.LeaveTicket.MaxQuantity
+		if wl.LeaveBalance != nil {
+			used = wl.LeaveBalance.Used
+			maxQty = wl.LeaveBalance.MaxQuantity
 		}
 
 		data = append(data, dto.WorkLeavePayload{
@@ -273,7 +269,7 @@ func (s *WorkLeaveManagementService) DetailWorkLeave(ctx context.Context, compan
 	var wl models.WorkLeave
 
 	if err := s.DB.
-		Preload("LeaveTicket").
+		Preload("LeaveBalance").
 		Preload("Employee").
 		Preload("Approver").
 		Where("id = ? AND company_profile_id = ?", workLeaveID, companyProfileID).
@@ -300,9 +296,9 @@ func (s *WorkLeaveManagementService) DetailWorkLeave(ctx context.Context, compan
 	}
 
 	var used, maxQty int
-	if wl.LeaveTicket != nil {
-		used = wl.LeaveTicket.Used
-		maxQty = wl.LeaveTicket.MaxQuantity
+	if wl.LeaveBalance != nil {
+		used = wl.LeaveBalance.Used
+		maxQty = wl.LeaveBalance.MaxQuantity
 	}
 
 	payload := dto.WorkLeavePayload{
@@ -311,8 +307,8 @@ func (s *WorkLeaveManagementService) DetailWorkLeave(ctx context.Context, compan
 		CompanyProfileID: wl.CompanyProfileID.String(),
 		EmployeeName:     wl.Employee.FullName,
 		LeaveType:        wl.Type,
-		StartDate:        wl.StartDate.Format("02 January 2006"),
-		EndDate:          wl.EndDate.Format("02 January 2006"),
+		StartDate:        helpers.DateFormat(wl.StartDate),
+		EndDate:          helpers.DateFormat(wl.EndDate),
 		Used:             used,
 		MaxQuantity:      maxQty,
 		TotalDay:         wl.TotalDay,

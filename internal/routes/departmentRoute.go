@@ -1,18 +1,18 @@
 package routes
 
 import (
-	"humadify/database"
 	"humadify/internal/middleware"
 	"humadify/internal/pages/handlers"
 	"humadify/internal/pages/services"
-
+	
 	"github.com/casbin/casbin/v2"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
 func DepartmentRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) {
-	departmentService := services.NewDepartmentService(database.DB)
+
+	departmentService := services.NewDepartmentService(db)
 	departmentHandler := handlers.NewDepartmentHandler(departmentService)
 
 	department := r.Group("/department")

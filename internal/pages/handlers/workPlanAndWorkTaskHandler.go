@@ -22,10 +22,11 @@ func NewWorkPlanAndWorkTaskHandler(workPlanAndWorkTaskService services.WorkPlanA
 }
 
 // CreateWorkPlanHandler godoc
-// @Security ApiKeyAuth
+// @ID CreateWorkPlanHandler
+// @Security BearerToken
 // @Summary Create a new work plan
 // @Description Create a new work plan for the authenticated company and user
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Accept json
 // @Produce json
 // @Param request body dto.WorkPlanRequest true "Work plan payload"
@@ -95,10 +96,11 @@ func (h *WorkPlanAndWorkTaskHandler) CreateWorkPlanHandler(c *gin.Context) {
 }
 
 // UpdateWorkPlanHandler godoc
+// @ID UpdateWorkPlanHandler
 // @Summary Update an existing work plan
 // @Description Update a specific work plan by its ID for the authenticated company
-// @Tags Work Plan And Work Task
-// @Security ApiKeyAuth
+// @Tags Work-Plan-And-Work-Task
+// @Security BearerToken
 // @Accept json
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
@@ -168,10 +170,11 @@ func (h *WorkPlanAndWorkTaskHandler) UpdateWorkPlanHandler(c *gin.Context) {
 }
 
 // DeleteWorkPlanHandler godoc
-// @Security ApiKeyAuth
+// @ID DeleteWorkPlanHandler
+// @Security BearerToken
 // @Summary Delete a work plan
 // @Description Delete a specific work plan by its ID for the authenticated company
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Success 200 {object} dto.Success "Work plan deleted successfully"
@@ -229,10 +232,11 @@ func (h *WorkPlanAndWorkTaskHandler) DeleteWorkPlanHandler(c *gin.Context) {
 }
 
 // DataWorkPlanHandler godoc
-// @Security ApiKeyAuth
+// @ID DataWorkPlanHandler
+// @Security BearerToken
 // @Summary Get all work plans
 // @Description Retrieve all work plans for the authenticated user and company
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Success 200 {object} dto.DataWorkPlan "Work plans retrieved successfully"
 // @Failure 400 {object} dto.Error "Invalid user or company ID"
@@ -281,10 +285,11 @@ func (h *WorkPlanAndWorkTaskHandler) DataWorkPlanHandler(c *gin.Context) {
 }
 
 // DetailWorkPlanHandler godoc
-// @Security ApiKeyAuth
+// @ID DetailWorkPlanHandler
+// @Security BearerToken
 // @Summary Get work plan by ID
 // @Description Retrieve a specific work plan by its ID for the authenticated user and company
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Success 200 {object} dto.WorkPlanPayload "Work plan retrieved successfully"
@@ -345,10 +350,11 @@ func (h *WorkPlanAndWorkTaskHandler) DetailWorkPlanHandler(c *gin.Context) {
 // ==============Work Task==============
 
 // CreateWorkTaskHandler godoc
-// @Security ApiKeyAuth
+// @ID CreateWorkTaskHandler
+// @Security BearerToken
 // @Summary Create a new work task
 // @Description Create a new work task under a specific work plan
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Param payload body dto.WorkTaskRequest true "Work Task payload"
@@ -420,10 +426,11 @@ func (h *WorkPlanAndWorkTaskHandler) CreateWorkTaskHandler(c *gin.Context) {
 }
 
 // UpdateWorkTaskHandler godoc
-// @Security ApiKeyAuth
+// @ID UpdateWorkTaskHandler
+// @Security BearerToken
 // @Summary Update a work task
 // @Description Update an existing work task under a specific work plan
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Param task_id path string true "Task ID"
@@ -508,10 +515,11 @@ func (h *WorkPlanAndWorkTaskHandler) UpdateWorkTaskHandler(c *gin.Context) {
 }
 
 // DeleteWorkTaskHandler godoc
-// @Security ApiKeyAuth
+// @ID DeleteWorkTaskHandler
+// @Security BearerToken
 // @Summary Delete a work task
 // @Description Delete an existing work task under a specific work plan
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Param task_id path string true "Task ID"
@@ -584,10 +592,11 @@ func (h *WorkPlanAndWorkTaskHandler) DeleteWorkTaskHandler(c *gin.Context) {
 }
 
 // DataWorkTasksHandler godoc
+// @ID DataWorkTasksHandler
 // @Summary Get all work tasks of a work plan
 // @Description Retrieve all work tasks under a specific work plan
-// @Tags Work Plan And Work Task
-// @Security ApiKeyAuth
+// @Tags Work-Plan-And-Work-Task
+// @Security BearerToken
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Success 200 {object} dto.DataWorkTask "List of work tasks fetched successfully"
@@ -648,10 +657,11 @@ func (h *WorkPlanAndWorkTaskHandler) DataWorkTasksHandler(c *gin.Context) {
 }
 
 // DetailWorkTaskHandler godoc
-// @Security ApiKeyAuth
+// @ID DetailWorkTaskHandler
+// @Security BearerToken
 // @Summary Get work task by ID
 // @Description Retrieve a single work task under a specific work plan
-// @Tags Work Plan And Work Task
+// @Tags Work-Plan-And-Work-Task
 // @Produce json
 // @Param work_plan_id path string true "Work Plan ID"
 // @Param task_id path string true "Task ID"

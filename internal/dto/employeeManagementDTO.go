@@ -1,75 +1,51 @@
 package dto
 
-import "mime/multipart"
+import (
+	"mime/multipart"
+	"time"
+)
 
-//
-// ────────────────────────────────────────────────
-//   EMPLOYEE REQUEST DTO
-// ────────────────────────────────────────────────
-//
-
-type EmployeeCreateRequest struct {
-	IDCardNumber     *string `json:"idCardNumber" binding:"omitempty"`
-	Email            string  `json:"email" binding:"required,email"`
-	FullName         string  `json:"fullName" binding:"required"`
-	Department       string  `json:"department" binding:"required"`
-	Role             string  `json:"role" binding:"required"`
-	EmploymentStatus string  `json:"employmentStatus" binding:"omitempty"`
-	JoinedDate       string  `json:"joinedDate"`
+type EmployeeRequest struct {
+	IDCardNumber     *string   `json:"idCardNumber" binding:"omitempty"`
+	Email            string    `json:"email" binding:"required,email"`
+	FullName         string    `json:"fullName" binding:"required"`
+	DepartmentID     string    `json:"departmentId" binding:"required"`
+	RoleID           string    `json:"roleId" binding:"required"`
+	EmploymentStatus string    `json:"employmentStatus" binding:"omitempty"`
+	JoinedDate       time.Time `json:"joinedDate"`
+	Status           string    `json:"status,omitempty"`
+	IsVerified       *bool     `json:"isVerified,omitempty"`
 }
 
-type EmployeeUpdateRequest struct {
-	Email    string `json:"email,omitempty" binding:"omitempty,email"`
-	Password string `json:"password,omitempty"`
-
-	IDCardNumber     string  `json:"idCardNumber,omitempty"`
-	FullName         string  `json:"fullName,omitempty"`
-	Department       string  `json:"department,omitempty"`
-	Role             string  `json:"role,omitempty"`
-	EmploymentStatus string  `json:"employmentStatus,omitempty"`
-	PKWTTNumber      *string `json:"pkwttNumber,omitempty"`
-	JoinedDate       *string `json:"joinedDate,omitempty"`
-	Status           string  `json:"status,omitempty"`
-	IsVerified       *bool   `json:"isVerified,omitempty"`
-}
-
-type AssignShiftRequest struct {
-	EmployeeIDs []string `json:"employeeIDs" binding:"required,min=1"` // daftar ID karyawan
-	ShiftID     string   `json:"shiftId" binding:"required"`           // ID shift yang akan diassign
-}
 
 type ImportEmployeesRequest struct {
 	File *multipart.FileHeader `form:"file" binding:"required"`
 }
 
-
 type EmployeePayload struct {
-	ID               string            `json:"id"`
-	UserID           string            `json:"userId"`
-	CompanyProfileID string            `json:"companyProfileId"`
-	Email            string            `json:"email"`
-	PasswordDefault  string            `json:"passwordDefault,omitempty"`
-	IsVerified       bool              `json:"isVerified"`
-	IDCardNumber     string            `json:"idCardNumber"`
-	FullName         string            `json:"fullName"`
-	DepartmentID     string            `json:"departmentId"`
-	DepartmentName   string            `json:"departmentName,omitempty"`
-	RoleID           string            `json:"roleId"`
-	RoleName         string            `json:"roleName,omitempty"`
-	EmploymentStatus string            `json:"employmentStatus"`
-	PKWTTNumber      string            `json:"pkwttNumber"`
-	JoinedDate       string            `json:"joinedDate"`
-	Status           string            `json:"status"`
-	PhoneNumber      string            `json:"phoneNumber,omitempty"`
-	Picture          string            `json:"picture,omitempty"`
-	Shifts           *ShiftDataPayload `json:"shifts,omitempty"`
+	ID               string     `json:"id"`
+	CompanyName      string     `json:"companyName"`
+	Email            string     `json:"email"`
+	PasswordDefault  string     `json:"passwordDefault,omitempty"`
+	IsVerified       bool       `json:"isVerified"`
+	IDCardNumber     string     `json:"idCardNumber"`
+	FullName         string     `json:"fullName"`
+	DepartmentName   string     `json:"departmentName,omitempty"`
+	RoleName         string     `json:"roleName,omitempty"`
+	EmploymentStatus string     `json:"employmentStatus"`
+	JoinedDate       string     `json:"joinedDate"`
+	Status           string     `json:"status"`
+	PhoneNumber      string     `json:"phoneNumber,omitempty"`
+	Picture          string     `json:"picture,omitempty"`
+	Shifts           *ShiftInfo `json:"shifts,omitempty"`
 }
 
-type ShiftDataPayload struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	StartTime string `json:"startTime"`
-	EndTime   string `json:"endTime"`
+type Certification struct {
+	Name string `json:"name"`
+}
+
+type Children struct {
+	Name string `json:"name"`
 }
 
 type DataEmployee struct {
@@ -77,3 +53,63 @@ type DataEmployee struct {
 	Data  []EmployeePayload `json:"data"`
 }
 
+type EmployeeDetailResponse struct {
+	ID string `json:"id"`
+
+	// === INFORMASI PRIBADI ===
+	Picture         string `json:"picture"`
+	FullName        string `json:"fullName"`
+	BirthPlace      string `json:"birthPlace"`
+	BirthDate       string `json:"birthDate"`
+	Gender          string `json:"gender"`
+	KTPNumber       string `json:"ktpNumber"`
+	NPWPNumber      string `json:"npwpNumber"`
+	MaritalStatus   string `json:"maritalStatus"`
+	Citizenship     string `json:"citizenship"`
+	Religion        string `json:"religion"`
+	Address         string `json:"address"`
+	DomicileAddress string `json:"domicileAddress"`
+	BloodType       string `json:"bloodType"`
+
+	// === DATA PEKERJAAN ===
+	IDCardNumber     string                `json:"idCardNumber"`
+	JoinedDate       string                `json:"joinedDate"`
+	EmploymentStatus string                `json:"employmentStatus"`
+	ResignDate       string                `json:"resignDate"`
+	Status           string                `json:"status"`
+	Role             RolePermissionPayload `json:"role,omitempty"`
+	Department       DepartmentPayload     `json:"department,omitempty"`
+	Shift            ShiftInfo             `json:"shift,omitempty"`
+
+	// === INFORMASI KONTAK ===
+	PhoneNumber    string `json:"phoneNumber"`
+	EmergencyPhone string `json:"emergencyPhone"`
+
+	// === DATA PENDIDIKAN DAN SERTIFIKASI ===
+	LastEducation      string          `json:"lastEducation"`
+	EducationInstitute string          `json:"educationInstitute"`
+	Major              string          `json:"major"`
+	GraduationYear     string          `json:"graduationYear"`
+	Certification      []Certification `json:"certification"`
+
+	// === DATA KELUARGA ===
+	SpouseName string     `json:"spouseName"`
+	Children   []Children `json:"children"`
+
+	// === DATA KESEHATAN ===
+	BPJSForHealth    string `json:"bpjsForHealth"`
+	BPJSForWork      string `json:"bpjsForWork"`
+	Height           string `json:"height"`
+	Weight           string `json:"weight"`
+	DiseaseHistory   string `json:"diseaseHistory"`
+	LastMedicalCheck string `json:"lastMedicalCheck"`
+
+	// === DATA ADMINISTRASI DAN PAYROLL ===
+	BankAccountNumber string `json:"bankAccountNumber"`
+	BankName          string `json:"bankName"`
+	BankAccountName   string `json:"bankAccountName"`
+	TaxStatus         string `json:"taxStatus"`
+	BasicSalary       string `json:"basicSalary"`
+	Allowances        string `json:"allowances"`
+	TotalIncome       string `json:"totalIncome"`
+}

@@ -22,10 +22,11 @@ func NewJobVacancyManagementHandler(jobVacancyManagementHandler services.JobVaca
 }
 
 // CreateJobVacancyHandler godoc
-// @Security ApiKeyAuth
+// @ID CreateJobVacancyHandler
+// @Security BearerToken
 // @Summary Create a new job vacancy
 // @Description Create a job vacancy with picture and qualifications
-// @Tags Job Vacancy Management
+// @Tags Job-Vacancy-Management
 // @Accept multipart/form-data
 // @Param title formData string true "Job title"
 // @Param description formData string true "Job description"
@@ -101,10 +102,11 @@ func (h *JobVacancyManagementHandler) CreateJobVacancyHandler(c *gin.Context) {
 }
 
 // UpdateJobVacancyHandler godoc
-// @Security ApiKeyAuth
+// @ID UpdateJobVacancyHandler
+// @Security BearerToken
 // @Summary Update an existing job vacancy
 // @Description Update a job vacancy including optional picture and qualifications
-// @Tags Job Vacancy Management
+// @Tags Job-Vacancy-Management
 // @Accept multipart/form-data
 // @Param job_vacancy_id path string true "Job vacancy ID"
 // @Param title formData string false "Job title"
@@ -200,10 +202,11 @@ func (h *JobVacancyManagementHandler) UpdateJobVacancyHandler(c *gin.Context) {
 }
 
 // DeleteJobVacancyHandler godoc
-// @Security ApiKeyAuth
+// @ID DeleteJobVacancyHandler
 // @Summary Delete a job vacancy
 // @Description Delete a job vacancy by ID
-// @Tags Job Vacancy Management
+// @Security BearerToken
+// @Tags Job-Vacancy-Management
 // @Param job_vacancy_id path string true "Job vacancy ID"
 // @Produce json
 // @Success 200 {object} dto.Success "Job vacancy deleted successfully"
@@ -273,10 +276,11 @@ func (h *JobVacancyManagementHandler) DeleteJobVacancyHandler(c *gin.Context) {
 }
 
 // DataJobVacancyHandler godoc
-// @Tags Job Vacancy Management
+// @ID DataJobVacancyHandler
+// @Security BearerToken
+// @Tags Job-Vacancy-Management
 // @Summary Get all job vacancies
 // @Description Retrieve all job vacancies for the authenticated company
-// @Security ApiKeyAuth
 // @Produce json
 // @Success 200 {object} dto.DataJobVacancy "Job vacancies fetched successfully"
 // @Failure 400 {object} dto.Error "Invalid company ID"
@@ -309,10 +313,11 @@ func (h *JobVacancyManagementHandler) DataJobVacancyHandler(c *gin.Context) {
 }
 
 // DetailJobVacancyHandler godoc
-// @Security ApiKeyAuth
+// @ID DetailJobVacancyHandler
+// @Security BearerToken
 // @Summary Get job vacancy detail
 // @Description Retrieve details of a single job vacancy by ID
-// @Tags Job Vacancy Management
+// @Tags Job-Vacancy-Management
 // @Param job_vacancy_id path string true "Job vacancy ID"
 // @Produce json
 // @Success 200 {object} dto.JobVacancyPayload "Job vacancy detail fetched successfully"

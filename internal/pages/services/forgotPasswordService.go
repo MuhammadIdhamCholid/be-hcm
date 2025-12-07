@@ -72,7 +72,7 @@ func (s *ForgotPasswordService) RequestForgotPassword(req dto.ForgotPasswordRequ
 		}
 
 		var employee models.Employee
-		if err := tx.Where("user_id = ? AND company_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
+		if err := tx.Where("user_id = ? AND company_profile_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
 			return fmt.Errorf("cannot log action: employee not found")
 		}
 
@@ -119,7 +119,7 @@ func (s *ForgotPasswordService) VerifyOTPPassword(req dto.VerifyOTPRequest, user
 		}
 
 		var employee models.Employee
-		if err := tx.Where("user_id = ? AND company_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
+		if err := tx.Where("user_id = ? AND company_profile_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
 			return fmt.Errorf("cannot log action: employee not found")
 		}
 
@@ -161,7 +161,7 @@ func (s *ForgotPasswordService) ResendOTPPassword(userID uuid.UUID, ipAddress st
 		}
 
 		var employee models.Employee
-		if err := tx.Where("user_id = ? AND company_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
+		if err := tx.Where("user_id = ? AND company_profile_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
 			return fmt.Errorf("cannot log action: employee not found")
 		}
 
@@ -214,7 +214,7 @@ func (s *ForgotPasswordService) ResetPassword(token string, req dto.ResetPasswor
 		}
 
 		var employee models.Employee
-		if err := tx.Where("user_id = ? AND company_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
+		if err := tx.Where("user_id = ? AND company_profile_id = ?", user.ID, companyID).First(&employee).Error; err != nil {
 			return fmt.Errorf("cannot log action: employee not found")
 		}
 

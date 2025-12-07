@@ -23,10 +23,11 @@ func NewRoleAndPermissionHandler(roleAndPermissionService services.RolePermissio
 }
 
 // CreateRoleAndPermissionHandler godoc
-// @Security ApiKeyAuth
+// @ID CreateRoleAndPermissionHandler
+// @Security BearerToken
 // @Summary Create a new role with permissions
 // @Description Create a role and assign permissions for the authenticated user's company.
-// @Tags Role And Permission
+// @Tags Role-And-Permission
 // @Accept json
 // @Produce json
 // @Param body body dto.RolePermissionRequest true "Role with permissions payload"
@@ -40,7 +41,6 @@ func (h *RoleAndPermissionHandler) CreateRoleAndPermissionHandler(c *gin.Context
 
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	ipAddress := utils.GetIPAddress(c.Request)
 	if ipAddress == "" {
 		ipAddress = "unknown"
@@ -64,14 +64,6 @@ func (h *RoleAndPermissionHandler) CreateRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		c.JSON(http.StatusUnauthorized, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
 
 	companyID, err := uuid.Parse(companyIDStr)
 	if err != nil {
@@ -82,7 +74,7 @@ func (h *RoleAndPermissionHandler) CreateRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	resp, err := h.RoleAndPermissionService.CreateRoleWithPermission(userID, employeeID, companyID, req, ipAddress)
+	resp, err := h.RoleAndPermissionService.CreateRoleWithPermission(userID, companyID, req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] CreateRoleAndPermissionHandler - failed to create role: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
@@ -92,17 +84,18 @@ func (h *RoleAndPermissionHandler) CreateRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	log.Printf("[INFO] CreateRoleAndPermissionHandler - role created successfully, userID: %s, employeeID: %s, companyID: %s, RoleName: %s",
-		userID, employeeID, companyID, req.Name)
+	log.Printf("[INFO] CreateRoleAndPermissionHandler - role created successfully, userID: %s, companyID: %s, RoleName: %s",
+		userID, companyID, req.Name)
 
 	c.JSON(http.StatusOK, resp)
 }
 
 // UpdateRoleAndPermissionHandler godoc
-// @Security ApiKeyAuth
+// @ID UpdateRoleAndPermissionHandler
+// @Security BearerToken
 // @Summary Update an existing role with permissions
 // @Description Update role details and permissions for a specific role ID within the authenticated user's company.
-// @Tags Role And Permission
+// @Tags Role-And-Permission
 // @Accept json
 // @Produce json
 // @Param role_id path string true "Role ID (UUID)"
@@ -117,7 +110,6 @@ func (h *RoleAndPermissionHandler) UpdateRoleAndPermissionHandler(c *gin.Context
 	param := c.Param("role_id")
 
 	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	ipAddress := utils.GetIPAddress(c.Request)
 	if ipAddress == "" {
@@ -144,16 +136,6 @@ func (h *RoleAndPermissionHandler) UpdateRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] UpdateRoleAndPermissionHandler - invalid employee ID: %s, reason: %v", employeeIDStr, err)
-		c.JSON(http.StatusUnauthorized, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
 	companyID, err := uuid.Parse(companyIDStr)
 	if err != nil {
 		log.Printf("[ERROR] UpdateRoleAndPermissionHandler - invalid company ID: %s, reason: %v", companyIDStr, err)
@@ -173,7 +155,7 @@ func (h *RoleAndPermissionHandler) UpdateRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	resp, err := h.RoleAndPermissionService.UpdateRoleWithPermission(userID, employeeID, companyID, roleID, req, ipAddress)
+	resp, err := h.RoleAndPermissionService.UpdateRoleWithPermission(userID, companyID, roleID, req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] UpdateRoleAndPermissionHandler - failed to update role: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
@@ -183,15 +165,16 @@ func (h *RoleAndPermissionHandler) UpdateRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	log.Printf("[INFO] UpdateRoleAndPermissionHandler - role updated successfully, user ID: %s, employee ID: %s, company ID: %s, role ID: %s", userID, employeeID, companyID, roleID)
+	log.Printf("[INFO] UpdateRoleAndPermissionHandler - role updated successfully, user ID: %s,  company ID: %s, role ID: %s", userID, companyID, roleID)
 	c.JSON(http.StatusOK, resp)
 }
 
 // DeleteRoleAndPermissionHandler godoc
-// @Security ApiKeyAuth
+// @ID DeleteRoleAndPermissionHandler
+// @Security BearerToken
 // @Summary Delete a role with permissions
 // @Description Delete a role and its associated permissions by role ID within the authenticated user's company.
-// @Tags Role And Permission
+// @Tags Role-And-Permission
 // @Param role_id path string true "Role ID (UUID)"
 // @Success 200 {object} dto.Success "Role deleted successfully"
 // @Failure 400 {object} dto.Error "Invalid role ID"
@@ -203,7 +186,6 @@ func (h *RoleAndPermissionHandler) DeleteRoleAndPermissionHandler(c *gin.Context
 
 	userIDStr := middleware.GetUserID(c)
 	companyIDStr := middleware.GetCompanyProfileID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
 	ipAddress := utils.GetIPAddress(c.Request)
 	if ipAddress == "" {
 		ipAddress = "unknown"
@@ -214,16 +196,6 @@ func (h *RoleAndPermissionHandler) DeleteRoleAndPermissionHandler(c *gin.Context
 		log.Printf("[ERROR] DeleteRoleAndPermissionHandler - invalid user ID: %s, reason: %v", userIDStr, err)
 		c.JSON(http.StatusUnauthorized, dto.Error{
 			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	employeeID, err := uuid.Parse(employeeIDStr)
-	if err != nil {
-		log.Printf("[ERROR] DeleteRoleAndPermissionHandler - invalid employee ID: %s, reason: %v", employeeIDStr, err)
-		c.JSON(http.StatusUnauthorized, dto.Error{
-			Message: "invalid employee ID",
 			Detail:  err.Error(),
 		})
 		return
@@ -249,7 +221,7 @@ func (h *RoleAndPermissionHandler) DeleteRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	err = h.RoleAndPermissionService.DeleteRoleWithPermission(userID, employeeID, companyID, roleID, ipAddress)
+	err = h.RoleAndPermissionService.DeleteRoleWithPermission(userID, companyID, roleID, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] DeleteRoleAndPermissionHandler - failed to delete role: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
@@ -259,17 +231,18 @@ func (h *RoleAndPermissionHandler) DeleteRoleAndPermissionHandler(c *gin.Context
 		return
 	}
 
-	log.Printf("[INFO] DeleteRoleAndPermissionHandler - role deleted successfully, user ID: %s, employee ID: %s, company ID: %s, role ID: %s", userID, employeeID, companyID, roleID)
+	log.Printf("[INFO] DeleteRoleAndPermissionHandler - role deleted successfully, user ID: %s, company ID: %s, role ID: %s", userID, companyID, roleID)
 	c.JSON(http.StatusOK, dto.Success{
 		Message: "Role deleted successfully",
 	})
 }
 
 // DetailRoleAndPermissionHandler godoc
-// @Security ApiKeyAuth
+// @ID DetailRoleAndPermissionHandler
+// @Security BearerToken
 // @Summary Get details of a role with permissions
 // @Description Retrieve a role and its permissions by role ID within the authenticated user's company.
-// @Tags Role And Permission
+// @Tags Role-And-Permission
 // @Param role_id path string true "Role ID (UUID)"
 // @Success 200 {object} dto.RolePermissionPayload "Role details retrieved successfully"
 // @Failure 400 {object} dto.Error "Invalid role ID"
@@ -322,10 +295,11 @@ func (h *RoleAndPermissionHandler) DetailRoleAndPermissionHandler(c *gin.Context
 }
 
 // DataRoleAndPermissionHandler godoc
-// @Security ApiKeyAuth
+// @ID DataRoleAndPermissionHandler
+// @Security BearerToken
 // @Summary List all roles with permissions
 // @Description Retrieve all roles and their permissions for the authenticated user's company.
-// @Tags Role And Permission
+// @Tags Role-And-Permission
 // @Success 200 {object} dto.DataRoleAndPermission "Roles retrieved successfully"
 // @Failure 400 {object} dto.Error "Invalid company ID"
 // @Failure 500 {object} dto.Error "Internal server error"
@@ -362,10 +336,11 @@ func (h *RoleAndPermissionHandler) DataRoleAndPermissionHandler(c *gin.Context) 
 }
 
 // DataPermissionsHandler godoc
-// @Security ApiKeyAuth
+// @ID DataPermissionsHandler
+// @Security BearerToken
 // @Summary List all permissions grouped
 // @Description Retrieve all permissions grouped by category for the authenticated user's company.
-// @Tags Role And Permission
+// @Tags Role-And-Permission
 // @Success 200 {object} dto.ResponsePermissionGroup "Permissions grouped successfully"
 // @Failure 400 {object} dto.Error "Invalid company ID"
 // @Failure 500 {object} dto.Error "Internal server error"
