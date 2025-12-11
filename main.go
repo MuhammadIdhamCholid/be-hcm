@@ -6,9 +6,9 @@
 // @contact.name Gustian Prayoga Januar
 // @contact.email gustianprayoga305@gmail.com
 
-// @host localhost:8080
+// @host https://humadify.oemahsolution.com
 // @BasePath /
-// @schemes http
+// @schemes https
 
 // @securityDefinitions.apikey BearerToken
 // @in header

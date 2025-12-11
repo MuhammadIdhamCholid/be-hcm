@@ -1171,7 +1171,7 @@ definitions:
       updatedAt:
         type: string
     type: object
-host: localhost:8080
+host: https://humadify.oemahsolution.com
 info:
   contact:
     email: gustianprayoga305@gmail.com
@@ -4216,7 +4216,7 @@ paths:
       tags:
       - Work-Plan-And-Work-Task
 schemes:
-- http
+- https
 securityDefinitions:
   BearerToken:
     description: 'Type "Bearer" followed by a space and JWT token. Example: "Bearer
