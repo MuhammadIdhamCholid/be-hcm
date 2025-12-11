@@ -164,7 +164,7 @@ func (h *ApplicantHandler) DataJobVacancyHandler(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param job_vacancy_id path string true "Job Vacancy ID (UUID)"
-// @Success 200 {object} dto.JobVacancyPayload "Job vacancy detail retrieved successfully"
+// @Success 200 {object} dto.JobVacancyInfo "Job vacancy detail retrieved successfully"
 // @Failure 400 {object} dto.Error "Invalid job vacancy ID format"
 // @Failure 404 {object} dto.Error "Job vacancy not found"
 // @Failure 500 {object} dto.Error "Internal server error"

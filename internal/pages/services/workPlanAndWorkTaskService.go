@@ -6,15 +6,16 @@ import (
 	"fmt"
 	"time"
 
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
+	"humadify/internal/utils"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 type WorkPlanAndWorkTaskServiceInterface interface {
-	LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error
 	CreateWorkPlan(userID, employeeID, companyProfileID uuid.UUID, req dto.WorkPlanRequest, ipAddress string) (*dto.WorkPlanPayload, error)
 	DeleteWorkPlan(userID, employeeID, companyProfileID, workPlanID uuid.UUID, ipAddress string) error
 	UpdateWorkPlan(userID, employeeID, companyProfileID, workPlanID uuid.UUID, req dto.WorkPlanRequest, ipAddress string) (*dto.WorkPlanPayload, error)
@@ -40,32 +41,6 @@ func NewWorkPlanAndWorkTaskService(db *gorm.DB) WorkPlanAndWorkTaskServiceInterf
 	}
 }
 
-func (s *WorkPlanAndWorkTaskService) LogAction(tx *gorm.DB, userID, companyProfileID uuid.UUID, action, ipAddress string) error {
-	var employee models.Employee
-	var employeeName string
-
-	if err := tx.First(&employee, "user_id = ?", userID).Error; err == nil {
-		employeeName = employee.FullName
-	} else {
-		employeeName = "New User"
-	}
-
-	logEntry := models.LogAction{
-		ID:               uuid.New(),
-		UserID:           &userID,
-		CompanyProfileID: &companyProfileID,
-		Action:           fmt.Sprintf("%s by %s", action, employeeName),
-		IPAddress:        ipAddress,
-		DateTime:         time.Now(),
-	}
-
-	if err := tx.Create(&logEntry).Error; err != nil {
-		return fmt.Errorf("failed to create log entry: %w", err)
-	}
-
-	return nil
-}
-
 func (s *WorkPlanAndWorkTaskService) CreateWorkPlan(userID, employeeID, companyProfileID uuid.UUID, req dto.WorkPlanRequest, ipAddress string) (*dto.WorkPlanPayload, error) {
 
 	var resp *dto.WorkPlanPayload
@@ -75,17 +50,16 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkPlan(userID, employeeID, companyP
 		if err := tx.
 			Where("user_id = ? AND company_profile_id = ?", userID, companyProfileID).
 			First(&employee).Error; err != nil {
-			return fmt.Errorf("employee not found for user ID %s", userID)
+			return fmt.Errorf("employee not found for user ID %s: %w", userID, err)
 		}
 
-		layout := "2006-01-02"
-		startDate, err := time.Parse(layout, req.StartDate)
+		startDate, err := helpers.ParseFlexibleDate(req.StartDate)
 		if err != nil {
-			return fmt.Errorf("invalid start date format, must be YYYY-MM-DD")
+			return fmt.Errorf("invalid start date: %w", err)
 		}
-		endDate, err := time.Parse(layout, req.EndDate)
+		endDate, err := helpers.ParseFlexibleDate(req.EndDate)
 		if err != nil {
-			return fmt.Errorf("invalid end date format, must be YYYY-MM-DD")
+			return fmt.Errorf("invalid end date: %w", err)
 		}
 
 		status := req.Status
@@ -99,8 +73,8 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkPlan(userID, employeeID, companyP
 			CreatedByID:      employee.ID,
 			Name:             req.Name,
 			Description:      req.Description,
-			StartDate:        &startDate,
-			EndDate:          &endDate,
+			StartDate:        startDate,
+			EndDate:          endDate,
 			Status:           status,
 			CreatedAt:        time.Now(),
 			UpdatedAt:        time.Now(),
@@ -109,13 +83,13 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkPlan(userID, employeeID, companyP
 		if len(req.Department) > 0 {
 			var departments []models.Department
 			if err := tx.
-				Where("name IN ? AND company_profile_id = ?", req.Department, companyProfileID).
+				Where("id IN ? AND company_profile_id = ?", req.Department, companyProfileID).
 				Find(&departments).Error; err != nil {
 				return fmt.Errorf("failed to fetch departments: %w", err)
 			}
 
 			if len(departments) == 0 {
-				return fmt.Errorf("no departments found for given names")
+				return fmt.Errorf("no departments found for given ids")
 			}
 
 			workPlan.Departments = departments
@@ -125,7 +99,7 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkPlan(userID, employeeID, companyP
 			return fmt.Errorf("failed to create work plan: %w", err)
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID, "created a work plan", ipAddress); err != nil {
+		if err := utils.LogAction(tx, userID, companyProfileID, "created a work plan", ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
@@ -137,12 +111,20 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkPlan(userID, employeeID, companyP
 			})
 		}
 
+		var startDateStr, endDateStr string
+		if workPlan.StartDate != nil {
+			startDateStr = helpers.DateFormat(*workPlan.StartDate)
+		}
+		if workPlan.EndDate != nil {
+			endDateStr = helpers.DateFormat(*workPlan.EndDate)
+		}
+
 		resp = &dto.WorkPlanPayload{
 			ID:          workPlan.ID.String(),
 			Name:        workPlan.Name,
 			Description: workPlan.Description,
-			StartDate:   workPlan.StartDate.Format(layout),
-			EndDate:     workPlan.EndDate.Format(layout),
+			StartDate:   startDateStr,
+			EndDate:     endDateStr,
 			Status:      workPlan.Status,
 			Department:  deptList,
 			CreatedBy:   employee.FullName,
@@ -163,11 +145,12 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkPlan(userID, employeeID, companyP
 	var resp *dto.WorkPlanPayload
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
+
 		var employee models.Employee
 		if err := tx.
 			Where("user_id = ? AND company_profile_id = ?", userID, companyProfileID).
 			First(&employee).Error; err != nil {
-			return fmt.Errorf("employee not found for user ID %s", userID)
+			return fmt.Errorf("employee not found for user ID %s: %w", userID, err)
 		}
 
 		var workPlan models.WorkPlan
@@ -175,10 +158,11 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkPlan(userID, employeeID, companyP
 			Preload("Departments").
 			Where("id = ? AND company_profile_id = ?", workPlanID, companyProfileID).
 			First(&workPlan).Error; err != nil {
-			return fmt.Errorf("work plan not found for ID %s", workPlanID)
+			return fmt.Errorf("work plan not found for ID %s: %w", workPlanID, err)
 		}
 
 		allowed := workPlan.CreatedByID == employee.ID
+
 		if !allowed && len(workPlan.Departments) > 0 && employee.DepartmentID != nil {
 			for _, d := range workPlan.Departments {
 				if d.ID == *employee.DepartmentID {
@@ -187,64 +171,79 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkPlan(userID, employeeID, companyP
 				}
 			}
 		}
+
 		if !allowed {
 			return fmt.Errorf("you are not allowed to update this work plan")
 		}
 
-		layout := "2006-01-02"
 		if req.StartDate != "" {
-			startDate, err := time.Parse(layout, req.StartDate)
+			startDate, err := helpers.ParseFlexibleDate(req.StartDate)
 			if err != nil {
-				return fmt.Errorf("invalid start date format, must be YYYY-MM-DD")
+				return fmt.Errorf("invalid start date: %w", err)
 			}
-			workPlan.StartDate = &startDate
+			workPlan.StartDate = startDate
 		}
+
 		if req.EndDate != "" {
-			endDate, err := time.Parse(layout, req.EndDate)
+			endDate, err := helpers.ParseFlexibleDate(req.EndDate)
 			if err != nil {
-				return fmt.Errorf("invalid end date format, must be YYYY-MM-DD")
+				return fmt.Errorf("invalid end date: %w", err)
 			}
-			workPlan.EndDate = &endDate
+			workPlan.EndDate = endDate
 		}
+
 		if req.Name != "" {
 			workPlan.Name = req.Name
 		}
+
 		if req.Description != "" {
 			workPlan.Description = req.Description
 		}
+
 		if req.Status != "" {
 			workPlan.Status = req.Status
 		}
 
-		if len(req.Department) > 0 {
-			var departments []models.Department
-			if err := tx.
-				Where("name IN ? AND company_profile_id = ?", req.Department, companyProfileID).
-				Find(&departments).Error; err != nil {
-				return fmt.Errorf("failed to fetch departments: %w", err)
-			}
+		if req.Department != nil {
 
-			if len(departments) == 0 {
-				return fmt.Errorf("no departments found for given names")
-			}
+			if len(req.Department) == 0 {
+				if err := tx.Model(&workPlan).Association("Departments").Clear(); err != nil {
+					return fmt.Errorf("failed to clear department associations: %w", err)
+				}
+			} else {
 
-			if err := tx.Model(&workPlan).Association("Departments").Replace(departments); err != nil {
-				return fmt.Errorf("failed to update department associations: %w", err)
-			}
-		} else {
-			if err := tx.Model(&workPlan).Association("Departments").Clear(); err != nil {
-				return fmt.Errorf("failed to clear department associations: %w", err)
+				var departments []models.Department
+				if err := tx.
+					Where("id IN ? AND company_profile_id = ?", req.Department, companyProfileID).
+					Find(&departments).Error; err != nil {
+					return fmt.Errorf("failed to fetch departments: %w", err)
+				}
+
+				if len(departments) == 0 {
+					return fmt.Errorf("no departments found for given ids")
+				}
+
+				if err := tx.Model(&workPlan).Association("Departments").Replace(departments); err != nil {
+					return fmt.Errorf("failed to update department associations: %w", err)
+				}
 			}
 		}
 
 		workPlan.UpdatedAt = time.Now()
-
 		if err := tx.Save(&workPlan).Error; err != nil {
 			return fmt.Errorf("failed to update work plan: %w", err)
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID,
-			fmt.Sprintf("updated work plan %s", workPlan.Name), ipAddress); err != nil {
+		if err := tx.
+			Preload("Departments").
+			First(&workPlan, "id = ?", workPlanID).Error; err != nil {
+			return fmt.Errorf("failed to reload updated work plan: %w", err)
+		}
+
+		if err := utils.LogAction(tx, userID, companyProfileID,
+			fmt.Sprintf("updated work plan %s", workPlan.Name),
+			ipAddress,
+		); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
@@ -256,12 +255,20 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkPlan(userID, employeeID, companyP
 			})
 		}
 
+		var startDateStr, endDateStr string
+		if workPlan.StartDate != nil {
+			startDateStr = helpers.DateFormat(*workPlan.StartDate)
+		}
+		if workPlan.EndDate != nil {
+			endDateStr = helpers.DateFormat(*workPlan.EndDate)
+		}
+
 		resp = &dto.WorkPlanPayload{
 			ID:          workPlan.ID.String(),
 			Name:        workPlan.Name,
 			Description: workPlan.Description,
-			StartDate:   workPlan.StartDate.Format(layout),
-			EndDate:     workPlan.EndDate.Format(layout),
+			StartDate:   startDateStr,
+			EndDate:     endDateStr,
 			Status:      workPlan.Status,
 			Department:  deptList,
 			CreatedBy:   employee.FullName,
@@ -315,7 +322,7 @@ func (s *WorkPlanAndWorkTaskService) DeleteWorkPlan(userID, employeeID, companyP
 			return fmt.Errorf("failed to delete work plan: %w", err)
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID, fmt.Sprintf("deleted work plan %s", workPlan.Name), ipAddress); err != nil {
+		if err := utils.LogAction(tx, userID, companyProfileID, fmt.Sprintf("deleted work plan %s", workPlan.Name), ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
@@ -367,12 +374,20 @@ func (s *WorkPlanAndWorkTaskService) DataWorkPlan(ctx context.Context, userID, c
 				})
 			}
 
+			var startDateStr, endDateStr string
+			if wp.StartDate != nil {
+				startDateStr = helpers.DateFormat(*wp.StartDate)
+			}
+			if wp.EndDate != nil {
+				endDateStr = helpers.DateFormat(*wp.EndDate)
+			}
+
 			payloads = append(payloads, dto.WorkPlanPayload{
 				ID:          wp.ID.String(),
 				Name:        wp.Name,
 				Description: wp.Description,
-				StartDate:   wp.StartDate.Format("31 Januari 2006"),
-				EndDate:     wp.EndDate.Format("31 Januari 2006"),
+				StartDate:   startDateStr,
+				EndDate:     endDateStr,
 				Status:      wp.Status,
 				Department:  deptList,
 				CreatedBy:   wp.CreatedBy.FullName,
@@ -436,12 +451,20 @@ func (s *WorkPlanAndWorkTaskService) DetailWorkPlan(ctx context.Context, userID,
 			})
 		}
 
+		var startDateStr, endDateStr string
+		if wp.StartDate != nil {
+			startDateStr = helpers.DateFormat(*wp.StartDate)
+		}
+		if wp.EndDate != nil {
+			endDateStr = helpers.DateFormat(*wp.EndDate)
+		}
+
 		payload := dto.WorkPlanPayload{
 			ID:          wp.ID.String(),
 			Name:        wp.Name,
 			Description: wp.Description,
-			StartDate:   wp.StartDate.Format("31 Januari 2006"),
-			EndDate:     wp.EndDate.Format("31 Januari 2006"),
+			StartDate:   startDateStr,
+			EndDate:     endDateStr,
 			Status:      wp.Status,
 			Department:  deptList,
 			CreatedBy:   wp.CreatedBy.FullName,
@@ -460,34 +483,53 @@ func (s *WorkPlanAndWorkTaskService) DetailWorkPlan(ctx context.Context, userID,
 
 // ====================Task====================
 
-func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyProfileID, workPlanID uuid.UUID, req dto.WorkTaskRequest, ipAddress string) (*dto.WorkTaskPayload, error) {
+func (s *WorkPlanAndWorkTaskService) CreateWorkTask(
+	userID, employeeID, companyProfileID, workPlanID uuid.UUID,
+	req dto.WorkTaskRequest,
+	ipAddress string,
+) (*dto.WorkTaskPayload, error) {
 
 	var resp *dto.WorkTaskPayload
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
+		// ============================
+		// 1. FIND EMPLOYEE
+		// ============================
 		var employee models.Employee
 		if err := tx.
 			Where("user_id = ? AND company_profile_id = ?", userID, companyProfileID).
 			First(&employee).Error; err != nil {
-			return fmt.Errorf("employee not found for user ID %s", userID)
+			return fmt.Errorf("employee not found for user ID %s: %w", userID, err)
 		}
 
+		// ============================
+		// 2. FIND WORK PLAN
+		// ============================
 		var workPlan models.WorkPlan
 		if err := tx.
 			Preload("Departments").
 			Where("id = ? AND company_profile_id = ?", workPlanID, companyProfileID).
 			First(&workPlan).Error; err != nil {
-			return fmt.Errorf("work plan not found for ID %s", workPlanID)
+			return fmt.Errorf("work plan not found for ID %s: %w", workPlanID, err)
 		}
 
-		layout := "02/01/2006"
-		startDate, err := time.Parse(layout, req.StartDate)
-		if err != nil {
-			return fmt.Errorf("invalid start date format, must be DD/MM/YYYY")
+		// ============================
+		// 3. PARSE DATES
+		// ============================
+		var startDatePtr, endDatePtr *time.Time
+		if req.StartDate != "" {
+			startDate, err := helpers.ParseFlexibleDate(req.StartDate)
+			if err != nil {
+				return fmt.Errorf("invalid start date: %w", err)
+			}
+			startDatePtr = startDate
 		}
-		endDate, err := time.Parse(layout, req.EndDate)
-		if err != nil {
-			return fmt.Errorf("invalid end date format, must be DD/MM/YYYY")
+		if req.EndDate != "" {
+			endDate, err := helpers.ParseFlexibleDate(req.EndDate)
+			if err != nil {
+				return fmt.Errorf("invalid end date: %w", err)
+			}
+			endDatePtr = endDate
 		}
 
 		status := req.Status
@@ -495,6 +537,9 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyP
 			status = "to do"
 		}
 
+		// ============================
+		// 4. CREATE WORK TASK
+		// ============================
 		workTask := models.WorkTask{
 			ID:               uuid.New(),
 			CompanyProfileID: companyProfileID,
@@ -503,8 +548,8 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyP
 			Name:             req.Name,
 			Status:           status,
 			Priority:         req.Priority,
-			StartDate:        &startDate,
-			EndDate:          &endDate,
+			StartDate:        startDatePtr,
+			EndDate:          endDatePtr,
 			CreatedAt:        time.Now(),
 			UpdatedAt:        time.Now(),
 		}
@@ -513,6 +558,10 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyP
 			return fmt.Errorf("failed to create work task: %w", err)
 		}
 
+		// ============================
+		// 5. ASSIGN EMPLOYEES
+		// ============================
+		var assignedResp []dto.AssignedEmployees
 		if len(req.AssignedTo) > 0 {
 			var assignedEmployees []models.Employee
 			for _, empStr := range req.AssignedTo {
@@ -529,6 +578,11 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyP
 					return fmt.Errorf("assigned employee not found: %s", empID)
 				}
 				assignedEmployees = append(assignedEmployees, assigned)
+
+				assignedResp = append(assignedResp, dto.AssignedEmployees{
+					ID:       assigned.ID.String(),
+					FullName: assigned.FullName,
+				})
 			}
 
 			if err := tx.Model(&workTask).Association("AssignedEmployees").Replace(assignedEmployees); err != nil {
@@ -536,24 +590,22 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyP
 			}
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID, "created a work task", ipAddress); err != nil {
+		// ============================
+		// 6. LOG ACTION
+		// ============================
+		if err := utils.LogAction(tx, userID, companyProfileID, "created a work task", ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
-		var assignedResp []dto.AssignedEmployees
-		if len(req.AssignedTo) > 0 {
-			var employees []models.Employee
-			if err := tx.Preload("User").
-				Joins("JOIN work_task_assignees ON work_task_assignees.employee_id = employees.id").
-				Where("work_task_assignees.work_task_id = ?", workTask.ID).
-				Find(&employees).Error; err == nil {
-				for _, e := range employees {
-					assignedResp = append(assignedResp, dto.AssignedEmployees{
-						ID:       e.ID.String(),
-						FullName: e.FullName,
-					})
-				}
-			}
+		// ============================
+		// 7. BUILD RESPONSE
+		// ============================
+		var startDateStr, endDateStr string
+		if workTask.StartDate != nil {
+			startDateStr = helpers.DateFormat(*workTask.StartDate)
+		}
+		if workTask.EndDate != nil {
+			endDateStr = helpers.DateFormat(*workTask.EndDate)
 		}
 
 		resp = &dto.WorkTaskPayload{
@@ -562,12 +614,12 @@ func (s *WorkPlanAndWorkTaskService) CreateWorkTask(userID, employeeID, companyP
 			Name:       workTask.Name,
 			Status:     workTask.Status,
 			Priority:   workTask.Priority,
-			StartDate:  workTask.StartDate.Format(layout),
-			EndDate:    workTask.EndDate.Format(layout),
+			StartDate:  startDateStr,
+			EndDate:    endDateStr,
 			AssignedTo: assignedResp,
 			CreatedBy:  employee.FullName,
-			CreatedAt:  workTask.CreatedAt.Format(layout),
-			UpdatedAt:  workTask.UpdatedAt.Format(layout),
+			CreatedAt:  helpers.DateFormat(workTask.CreatedAt),
+			UpdatedAt:  helpers.DateFormat(workTask.UpdatedAt),
 		}
 
 		return nil
@@ -585,41 +637,55 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkTask(userID, employeeID, companyP
 	var resp *dto.WorkTaskPayload
 
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
+		// ============================
+		// 1. FIND EMPLOYEE
+		// ============================
 		var employee models.Employee
 		if err := tx.
 			Where("user_id = ? AND company_profile_id = ?", userID, companyProfileID).
 			First(&employee).Error; err != nil {
-			return fmt.Errorf("employee not found")
+			return fmt.Errorf("employee not found: %w", err)
 		}
 
+		// ============================
+		// 2. FIND WORK TASK
+		// ============================
 		var task models.WorkTask
 		if err := tx.
 			Preload("AssignedEmployees.User").
 			Where("id = ? AND work_plan_id = ? AND company_profile_id = ?", taskID, workPlanID, companyProfileID).
 			First(&task).Error; err != nil {
-			return fmt.Errorf("task not found for ID %s", taskID)
+			return fmt.Errorf("task not found for ID %s: %w", taskID, err)
 		}
 
+		// ============================
+		// 3. CHECK PERMISSION
+		// ============================
 		if task.CreatedByID != employee.ID {
 			return fmt.Errorf("you are not authorized to update this task")
 		}
 
-		layout := "2006-01-02"
+		// ============================
+		// 4. PARSE DATES
+		// ============================
 		if req.StartDate != "" {
-			startDate, err := time.Parse(layout, req.StartDate)
+			startDate, err := helpers.ParseFlexibleDate(req.StartDate)
 			if err != nil {
-				return fmt.Errorf("invalid start date format")
+				return fmt.Errorf("invalid start date: %w", err)
 			}
-			task.StartDate = &startDate
+			task.StartDate = startDate
 		}
 		if req.EndDate != "" {
-			endDate, err := time.Parse(layout, req.EndDate)
+			endDate, err := helpers.ParseFlexibleDate(req.EndDate)
 			if err != nil {
-				return fmt.Errorf("invalid end date format")
+				return fmt.Errorf("invalid end date: %w", err)
 			}
-			task.EndDate = &endDate
+			task.EndDate = endDate
 		}
 
+		// ============================
+		// 5. UPDATE FIELDS
+		// ============================
 		if req.Name != "" {
 			task.Name = req.Name
 		}
@@ -630,6 +696,10 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkTask(userID, employeeID, companyP
 			task.Priority = req.Priority
 		}
 
+		// ============================
+		// 6. UPDATE ASSIGNED EMPLOYEES
+		// ============================
+		var assignedResp []dto.AssignedEmployees
 		if req.AssignedTo != nil {
 			var assignedEmployees []models.Employee
 			for _, empStr := range req.AssignedTo {
@@ -646,29 +716,45 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkTask(userID, employeeID, companyP
 					return fmt.Errorf("assigned employee not found: %s", empID)
 				}
 				assignedEmployees = append(assignedEmployees, assigned)
+
+				assignedResp = append(assignedResp, dto.AssignedEmployees{
+					ID:       assigned.ID.String(),
+					FullName: assigned.FullName,
+				})
 			}
 
 			if err := tx.Model(&task).Association("AssignedEmployees").Replace(assignedEmployees); err != nil {
 				return fmt.Errorf("failed to update assigned employees: %w", err)
 			}
+		} else {
+			// jika AssignedTo kosong, clear association
+			if err := tx.Model(&task).Association("AssignedEmployees").Clear(); err != nil {
+				return fmt.Errorf("failed to clear assigned employees: %w", err)
+			}
 		}
 
+		// ============================
+		// 7. UPDATE TIMESTAMPS
+		// ============================
 		task.UpdatedAt = time.Now()
-
 		if err := tx.Save(&task).Error; err != nil {
 			return fmt.Errorf("failed to update task: %w", err)
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID, fmt.Sprintf("updated work task %s", task.Name), ipAddress); err != nil {
-			return fmt.Errorf("failed to log action")
+		if err := utils.LogAction(tx, userID, companyProfileID,
+			fmt.Sprintf("updated work task %s", task.Name), ipAddress); err != nil {
+			return fmt.Errorf("failed to log action: %w", err)
 		}
 
-		var assignedResp []dto.AssignedEmployees
-		for _, e := range task.AssignedEmployees {
-			assignedResp = append(assignedResp, dto.AssignedEmployees{
-				ID:       e.ID.String(),
-				FullName: e.FullName,
-			})
+		// ============================
+		// 8. BUILD RESPONSE
+		// ============================
+		var startDateStr, endDateStr string
+		if task.StartDate != nil {
+			startDateStr = helpers.DateFormat(*task.StartDate)
+		}
+		if task.EndDate != nil {
+			endDateStr = helpers.DateFormat(*task.EndDate)
 		}
 
 		resp = &dto.WorkTaskPayload{
@@ -677,12 +763,12 @@ func (s *WorkPlanAndWorkTaskService) UpdateWorkTask(userID, employeeID, companyP
 			Name:       task.Name,
 			Status:     task.Status,
 			Priority:   task.Priority,
-			StartDate:  task.StartDate.Format(layout),
-			EndDate:    task.EndDate.Format(layout),
+			StartDate:  startDateStr,
+			EndDate:    endDateStr,
 			AssignedTo: assignedResp,
 			CreatedBy:  employee.FullName,
-			CreatedAt:  task.CreatedAt.Format(layout),
-			UpdatedAt:  task.UpdatedAt.Format(layout),
+			CreatedAt:  helpers.DateFormat(task.CreatedAt),
+			UpdatedAt:  helpers.DateFormat(task.UpdatedAt),
 		}
 
 		return nil
@@ -712,7 +798,7 @@ func (s *WorkPlanAndWorkTaskService) DeleteWorkTask(userID, companyProfileID, wo
 			return fmt.Errorf("failed to delete work task: %w", err)
 		}
 
-		if err := s.LogAction(tx, userID, companyProfileID, "deleted a work task", ipAddress); err != nil {
+		if err := utils.LogAction(tx, userID, companyProfileID, "deleted a work task", ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
 		}
 
@@ -733,12 +819,11 @@ func (s *WorkPlanAndWorkTaskService) DataWorkTask(ctx context.Context, userID, c
 		return nil, fmt.Errorf("failed to fetch work tasks: %w", err)
 	}
 
-	layout := "2006-01-02"
 	var payloads []dto.WorkTaskPayload
 
-	for _, t := range tasks {
+	for _, task := range tasks {
 		var assignedList []dto.AssignedEmployees
-		for _, a := range t.AssignedEmployees {
+		for _, a := range task.AssignedEmployees {
 			assignedList = append(assignedList, dto.AssignedEmployees{
 				ID:       a.ID.String(),
 				FullName: a.FullName,
@@ -746,25 +831,25 @@ func (s *WorkPlanAndWorkTaskService) DataWorkTask(ctx context.Context, userID, c
 		}
 
 		var startDateStr, endDateStr string
-		if t.StartDate != nil {
-			startDateStr = t.StartDate.Format(layout)
+		if task.StartDate != nil {
+			startDateStr = helpers.DateFormat(*task.StartDate)
 		}
-		if t.EndDate != nil {
-			endDateStr = t.EndDate.Format(layout)
+		if task.EndDate != nil {
+			endDateStr = helpers.DateFormat(*task.EndDate)
 		}
 
 		payload := dto.WorkTaskPayload{
-			ID:         t.ID.String(),
-			WorkPlanID: t.WorkPlanID.String(),
-			Name:       t.Name,
-			Status:     t.Status,
-			Priority:   t.Priority,
+			ID:         task.ID.String(),
+			WorkPlanID: task.WorkPlanID.String(),
+			Name:       task.Name,
+			Status:     task.Status,
+			Priority:   task.Priority,
 			StartDate:  startDateStr,
 			EndDate:    endDateStr,
 			AssignedTo: assignedList,
-			CreatedBy:  t.CreatedBy.FullName,
-			CreatedAt:  t.CreatedAt.Format(layout),
-			UpdatedAt:  t.UpdatedAt.Format(layout),
+			CreatedBy:  task.CreatedBy.FullName,
+			CreatedAt:  helpers.DateFormat(task.CreatedAt),
+			UpdatedAt:  helpers.DateFormat(task.UpdatedAt),
 		}
 
 		payloads = append(payloads, payload)
@@ -793,8 +878,6 @@ func (s *WorkPlanAndWorkTaskService) DetailWorkTask(ctx context.Context, userID,
 		return nil, fmt.Errorf("failed to fetch work task: %w", err)
 	}
 
-	layout := "2006-01-02"
-
 	var assignedList []dto.AssignedEmployees
 	for _, a := range task.AssignedEmployees {
 		assignedList = append(assignedList, dto.AssignedEmployees{
@@ -805,10 +888,10 @@ func (s *WorkPlanAndWorkTaskService) DetailWorkTask(ctx context.Context, userID,
 
 	var startDateStr, endDateStr string
 	if task.StartDate != nil {
-		startDateStr = task.StartDate.Format(layout)
+		startDateStr = helpers.DateFormat(*task.StartDate)
 	}
 	if task.EndDate != nil {
-		endDateStr = task.EndDate.Format(layout)
+		endDateStr = helpers.DateFormat(*task.EndDate)
 	}
 
 	response := &dto.WorkTaskPayload{
@@ -821,8 +904,8 @@ func (s *WorkPlanAndWorkTaskService) DetailWorkTask(ctx context.Context, userID,
 		WorkPlanID: task.WorkPlanID.String(),
 		AssignedTo: assignedList,
 		CreatedBy:  task.CreatedBy.FullName,
-		CreatedAt:  task.CreatedAt.Format(layout),
-		UpdatedAt:  task.UpdatedAt.Format(layout),
+		CreatedAt:  helpers.DateFormat(task.CreatedAt),
+		UpdatedAt:  helpers.DateFormat(task.UpdatedAt),
 	}
 
 	return response, nil

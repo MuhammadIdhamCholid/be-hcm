@@ -1,10 +1,5 @@
 package dto
 
-//
-// ────────────────────────────────────────────────
-//   WORK PLAN REQUEST DTO
-// ────────────────────────────────────────────────
-//
 
 type WorkPlanRequest struct {
 	Name        string   `json:"name" validate:"required"`

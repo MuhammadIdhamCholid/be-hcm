@@ -30,7 +30,7 @@ func NewAttendanceHandler(attendanceService services.AttendanceServiceInterface)
 // @Accept json
 // @Produce json
 // @Param request body dto.AttendanceRequest true "Attendance creation request payload"
-// @Success 200 {object} dto.AttendancePayload "Attendance created successfully"
+// @Success 200 {object} dto.AttendanceInfo "Attendance created successfully"
 // @Failure 400 {object} dto.Error "Invalid user, employee, or company ID / malformed request payload"
 // @Failure 401 {object} dto.Error "Unauthorized access"
 // @Failure 500 {object} dto.Error "Failed to create attendance record"

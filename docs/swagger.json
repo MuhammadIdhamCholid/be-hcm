@@ -419,7 +419,7 @@
                     "200": {
                         "description": "Attendance created successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.AttendancePayload"
+                            "$ref": "#/definitions/dto.AttendanceInfo"
                         }
                     },
                     "400": {
@@ -483,215 +483,6 @@
                     },
                     "500": {
                         "description": "Failed to fetch attendance records",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/attendance/download": {
-            "get": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Download attendance data for a company within a specific date range or filter, in PDF or CSV format.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/pdf",
-                    "text/csv"
-                ],
-                "tags": [
-                    "Attendance-Management"
-                ],
-                "summary": "Download employee attendance records",
-                "operationId": "DownloadAttendancesHandler",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Start date (format: 2006-01-02)",
-                        "name": "startDate",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "End date (format: 2006-01-02)",
-                        "name": "endDate",
-                        "in": "query"
-                    },
-                    {
-                        "enum": [
-                            "pdf",
-                            "csv"
-                        ],
-                        "type": "string",
-                        "description": "Download format (pdf or csv)",
-                        "name": "format",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Attendance data file (PDF or CSV)",
-                        "schema": {
-                            "type": "file"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid company ID or invalid request query",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized access",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to download attendance data",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/attendance/filter-month": {
-            "get": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Retrieve employee attendance records for a specific month and year within a company.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Attendance-Management"
-                ],
-                "summary": "Filter attendance records by month and year",
-                "operationId": "FilterAttendanceByMonthHandler",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Month (1–12)",
-                        "name": "month",
-                        "in": "query",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Year (e.g., 2025)",
-                        "name": "year",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Attendance records filtered successfully",
-                        "schema": {
-                            "$ref": "#/definitions/dto.DataAttendance"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid company profile ID or invalid month/year parameter",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized access",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to filter attendance by month",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/attendance/search": {
-            "get": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Search and filter employee attendance records by name, date, type, or status for the authenticated company.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Attendance-Management"
-                ],
-                "summary": "Search attendance records",
-                "operationId": "SearchAttendanceHandler",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Search keyword (e.g., employee name)",
-                        "name": "q",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Filter by date (format: 2006-01-02)",
-                        "name": "date",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Filter by attendance type (e.g., check-in, check-out)",
-                        "name": "type",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Filter by attendance status (e.g., present, late, absent)",
-                        "name": "status",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Filtered attendance records retrieved successfully",
-                        "schema": {
-                            "$ref": "#/definitions/dto.DataAttendance"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid or missing company profile ID",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized access",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to search attendance records",
                         "schema": {
                             "$ref": "#/definitions/dto.Error"
                         }
@@ -2100,62 +1891,6 @@
                 }
             }
         },
-        "/api/employee/search": {
-            "get": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Search employees by name, email, or other attributes using a query string.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Employee-Management"
-                ],
-                "summary": "Search Employees",
-                "operationId": "SearchEmployeesHandler",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Search query (e.g. employee name, email)",
-                        "name": "q",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "List of matching employees",
-                        "schema": {
-                            "$ref": "#/definitions/dto.DataEmployee"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request parameters or missing query",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized - missing or invalid credentials",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to search employees",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
         "/api/employee/template": {
             "get": {
                 "security": [
@@ -2366,7 +2101,7 @@
                     "201": {
                         "description": "Job vacancy created successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                            "$ref": "#/definitions/dto.JobVacancyInfo"
                         }
                     },
                     "400": {
@@ -2498,7 +2233,7 @@
                     "200": {
                         "description": "Job vacancy detail fetched successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                            "$ref": "#/definitions/dto.JobVacancyInfo"
                         }
                     },
                     "400": {
@@ -2576,7 +2311,7 @@
                     "200": {
                         "description": "Job vacancy updated successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                            "$ref": "#/definitions/dto.JobVacancyInfo"
                         }
                     },
                     "400": {
@@ -2780,7 +2515,7 @@
                     "200": {
                         "description": "Job vacancy detail retrieved successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.JobVacancyPayload"
+                            "$ref": "#/definitions/dto.JobVacancyInfo"
                         }
                     },
                     "400": {
@@ -3388,6 +3123,47 @@
                 }
             }
         },
+        "/api/rolling-shift-rules/data": {
+            "get": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Retrieve all rolling shift rules for a company",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Rolling-Shift"
+                ],
+                "summary": "Get rolling shift rules for the authenticated company",
+                "operationId": "GetRollingShiftRulesHandler",
+                "responses": {
+                    "200": {
+                        "description": "List of rolling shift rules",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/dto.RollingShiftRuleInfo"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid company ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to fetch rolling shift rules",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
         "/api/shift/assign-shift": {
             "post": {
                 "security": [
@@ -3395,7 +3171,7 @@
                         "BearerToken": []
                     }
                 ],
-                "description": "Assign a specific shift to one or more employees within the authenticated user's company.",
+                "description": "Assign or switch employees' active shift within the authenticated company.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3405,7 +3181,7 @@
                 "tags": [
                     "Shift-Management"
                 ],
-                "summary": "Assign shift to multiple employees",
+                "summary": "Assign or switch shift for multiple employees",
                 "operationId": "AssignShiftToEmployees",
                 "parameters": [
                     {
@@ -3420,15 +3196,53 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Shift assigned successfully",
+                        "description": "Shift assignment results",
                         "schema": {
-                            "$ref": "#/definitions/dto.EmployeePayload"
+                            "$ref": "#/definitions/dto.AssignShiftData"
                         }
                     },
                     "400": {
                         "description": "Invalid request payload or parameters",
                         "schema": {
                             "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/assignments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Retrieve all shift assignment and switch records for the authenticated company, ordered by newest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift-Management"
+                ],
+                "summary": "Get all shift assignment history",
+                "operationId": "GetAllShiftAssignments",
+                "responses": {
+                    "200": {
+                        "description": "List of all shift assignments",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AssignShiftData"
                         }
                     },
                     "401": {
@@ -3583,169 +3397,329 @@
                 }
             }
         },
-        "/api/shift/detail/{shift_id}": {
+        "/api/shift/remove-shift": {
+            "post": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Remove or clear active shift assignment for one or more employees in the same company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift-Management"
+                ],
+                "summary": "Remove active shift from employees",
+                "operationId": "RemoveEmployeeFromShift",
+                "parameters": [
+                    {
+                        "description": "Remove shift request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RemoveShiftRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shift removal results",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AssignShiftData"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/rolling-shift-rules/create": {
+            "post": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Create a rolling shift rule with patterns and optional department assignment",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift-Management"
+                ],
+                "summary": "Create a new rolling shift rule",
+                "operationId": "CreateRollingShiftRuleHandler",
+                "parameters": [
+                    {
+                        "description": "Rolling Shift Rule Request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RollingShiftRuleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created rolling shift rule",
+                        "schema": {
+                            "$ref": "#/definitions/dto.RollingShiftRuleInfo"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "409": {
+                        "description": "Rolling shift rule already exists",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create rolling shift rule",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/rolling-shift-rules/delete/{rule_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Delete rolling shift rule and its patterns",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift-Management"
+                ],
+                "summary": "Delete a rolling shift rule",
+                "operationId": "DeleteRollingShiftRuleHandler",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Rolling Shift Rule ID",
+                        "name": "ruleId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successfully deleted",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Success"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid rolling shift rule ID",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Rolling shift rule not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to delete rolling shift rule",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/rolling-shift-rules/update/{rule_id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Update rolling shift rule, patterns, and department assignment",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift-Management"
+                ],
+                "summary": "Update an existing rolling shift rule",
+                "operationId": "UpdateRollingShiftRuleHandler",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Rolling Shift Rule ID",
+                        "name": "ruleId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Rolling Shift Rule Request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RollingShiftRuleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Updated rolling shift rule",
+                        "schema": {
+                            "$ref": "#/definitions/dto.RollingShiftRuleInfo"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Rolling shift rule not found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to update rolling shift rule",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/switch-shift": {
+            "post": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Move employees from an existing active shift (fromShiftID) to a new shift (toShiftID) within the authenticated company.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shift-Management"
+                ],
+                "summary": "Switch employees from one shift to another",
+                "operationId": "SwitchShiftForEmployees",
+                "parameters": [
+                    {
+                        "description": "Shift switch request",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SwitchShiftRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shift switch results",
+                        "schema": {
+                            "$ref": "#/definitions/dto.AssignShiftData"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request payload or parameters",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/shift/work-days": {
             "get": {
                 "security": [
                     {
                         "BearerToken": []
                     }
                 ],
-                "description": "Retrieve detailed information about a specific shift by ID",
+                "description": "Retrieve work days for the authenticated company",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Shift-Management"
                 ],
-                "summary": "Get shift detail",
-                "operationId": "DetailShiftHandler",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Shift ID",
-                        "name": "shift_id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
+                "summary": "Get work days",
+                "operationId": "GetWorkDays",
                 "responses": {
                     "200": {
-                        "description": "Shift retrieved successfully",
+                        "description": "Work days fetched successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.ShiftInfo"
+                            "$ref": "#/definitions/dto.WorkDayData"
                         }
                     },
                     "400": {
-                        "description": "Invalid company ID or shift ID",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "404": {
-                        "description": "Shift not found",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/shift/switch": {
-            "post": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Switch one or more employees to a different shift within the authenticated user's company.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Shift-Management"
-                ],
-                "summary": "Switch employees to another shift",
-                "operationId": "SwitchEmployeeShift",
-                "parameters": [
-                    {
-                        "description": "Switch shift request",
-                        "name": "payload",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.AssignShiftRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Shift switched successfully",
-                        "schema": {
-                            "$ref": "#/definitions/dto.ShiftInfo"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request payload or parameters",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
+                        "description": "Invalid companyProfileID",
                         "schema": {
                             "$ref": "#/definitions/dto.Error"
                         }
                     },
                     "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
-        "/api/shift/{shift_id}/remove-employees": {
-            "post": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Remove one or more employees from a specific shift",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Shift-Management"
-                ],
-                "summary": "Remove employees from a shift",
-                "operationId": "RemoveEmployeesFromShift",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Shift ID",
-                        "name": "shift_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Employee IDs to remove",
-                        "name": "payload",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.RemoveEmployeesFromShiftRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Employees removed successfully",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Success"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid request payload or parameters",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "401": {
-                        "description": "Unauthorized",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
+                        "description": "Failed to fetch work days",
                         "schema": {
                             "$ref": "#/definitions/dto.Error"
                         }
@@ -4291,58 +4265,6 @@
                 }
             }
         },
-        "/api/work-leave/create": {
-            "post": {
-                "security": [
-                    {
-                        "BearerToken": []
-                    }
-                ],
-                "description": "Create a new work leave request for the authenticated employee",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Work-Leave"
-                ],
-                "summary": "Create a work leave",
-                "operationId": "CreateWorkLeaveHandler",
-                "parameters": [
-                    {
-                        "description": "Work leave request payload",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.CreateWorkLeaveRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Work leave created successfully",
-                        "schema": {
-                            "$ref": "#/definitions/dto.WorkLeavePayload"
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid user, employee, or company ID / invalid request body",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    },
-                    "500": {
-                        "description": "Failed to create work leave",
-                        "schema": {
-                            "$ref": "#/definitions/dto.Error"
-                        }
-                    }
-                }
-            }
-        },
         "/api/work-leave/history/{employee_id}": {
             "get": {
                 "security": [
@@ -4390,7 +4312,7 @@
                 }
             }
         },
-        "/api/work-leave/leave-ticket/{employee_id}": {
+        "/api/work-leave/leave-balance/{employee_id}": {
             "get": {
                 "security": [
                     {
@@ -4419,7 +4341,7 @@
                     "200": {
                         "description": "Leave ticket summary fetched successfully",
                         "schema": {
-                            "$ref": "#/definitions/dto.LeaveTicketSummary"
+                            "$ref": "#/definitions/dto.LeaveBalanceInfo"
                         }
                     },
                     "400": {
@@ -4430,6 +4352,58 @@
                     },
                     "500": {
                         "description": "Failed to fetch leave tickets",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/work-leave/{employee_id}/create": {
+            "post": {
+                "security": [
+                    {
+                        "BearerToken": []
+                    }
+                ],
+                "description": "Create a new work leave request for the authenticated employee",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Work-Leave"
+                ],
+                "summary": "Create a work leave",
+                "operationId": "CreateWorkLeaveHandler",
+                "parameters": [
+                    {
+                        "description": "Work leave request payload",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CreateWorkLeaveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Work leave created successfully",
+                        "schema": {
+                            "$ref": "#/definitions/dto.WorkLeavePayload"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid user, employee, or company ID / invalid request body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.Error"
+                        }
+                    },
+                    "500": {
+                        "description": "Failed to create work leave",
                         "schema": {
                             "$ref": "#/definitions/dto.Error"
                         }
@@ -4758,6 +4732,46 @@
                 }
             }
         },
+        "dto.AssignShiftData": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AssignShiftInfo"
+                    }
+                }
+            }
+        },
+        "dto.AssignShiftInfo": {
+            "type": "object",
+            "properties": {
+                "employeeId": {
+                    "type": "string"
+                },
+                "employeeName": {
+                    "type": "string"
+                },
+                "employeePicture": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "shiftId": {
+                    "type": "string"
+                },
+                "shiftName": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.AssignShiftRequest": {
             "type": "object",
             "required": [
@@ -4788,25 +4802,19 @@
                 }
             }
         },
-        "dto.AttendancePayload": {
+        "dto.AttendanceInfo": {
             "type": "object",
             "properties": {
-                "attendanceStatus": {
-                    "type": "string"
-                },
                 "checkInTime": {
-                    "description": "format: 15:04",
                     "type": "string"
                 },
                 "checkOutTime": {
-                    "description": "format: 15:04",
                     "type": "string"
                 },
-                "companyProfileId": {
+                "createdAt": {
                     "type": "string"
                 },
                 "date": {
-                    "description": "format: 21 Januari 2006 15:04",
                     "type": "string"
                 },
                 "employeeId": {
@@ -4815,23 +4823,20 @@
                 "employeeName": {
                     "type": "string"
                 },
+                "endTime": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
-                "ipAddress": {
+                "idCardNumber": {
                     "type": "string"
-                },
-                "isAutoGenerated": {
-                    "type": "boolean"
                 },
                 "latitude": {
                     "type": "number"
                 },
                 "longitude": {
                     "type": "number"
-                },
-                "notes": {
-                    "type": "string"
                 },
                 "shiftId": {
                     "type": "string"
@@ -4839,11 +4844,13 @@
                 "shiftName": {
                     "type": "string"
                 },
-                "source": {
+                "startTime": {
                     "type": "string"
                 },
-                "type": {
-                    "description": "check_in / check_out / leave",
+                "status": {
+                    "type": "string"
+                },
+                "updatedAt": {
                     "type": "string"
                 }
             }
@@ -4851,17 +4858,11 @@
         "dto.AttendanceRequest": {
             "type": "object",
             "required": [
-                "attendanceType",
-                "ipAddress",
-                "latitude",
-                "longitude"
+                "employeeId",
+                "shiftId"
             ],
             "properties": {
-                "attendanceType": {
-                    "description": "check in / check out",
-                    "type": "string"
-                },
-                "ipAddress": {
+                "employeeId": {
                     "type": "string"
                 },
                 "latitude": {
@@ -4870,10 +4871,7 @@
                 "longitude": {
                     "type": "number"
                 },
-                "note": {
-                    "type": "string"
-                },
-                "source": {
+                "shiftId": {
                     "type": "string"
                 }
             }
@@ -4881,17 +4879,17 @@
         "dto.AttendanceRuleInfo": {
             "type": "object",
             "properties": {
-                "allowedNetworks": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
                 "createdAt": {
                     "type": "string"
                 },
                 "id": {
                     "type": "string"
+                },
+                "maxLateCheckIn": {
+                    "type": "integer"
+                },
+                "maxLateCheckOut": {
+                    "type": "integer"
                 },
                 "maxLateMinutes": {
                     "type": "integer"
@@ -4912,12 +4910,18 @@
         },
         "dto.AttendanceRuleRequest": {
             "type": "object",
+            "required": [
+                "maxLateCheckIn",
+                "maxLateCheckOut",
+                "maxLateMinutes",
+                "radiusMeters"
+            ],
             "properties": {
-                "allowedNetworks": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
+                "maxLateCheckIn": {
+                    "type": "integer"
+                },
+                "maxLateCheckOut": {
+                    "type": "integer"
                 },
                 "maxLateMinutes": {
                     "type": "integer"
@@ -5205,7 +5209,7 @@
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/dto.AttendancePayload"
+                        "$ref": "#/definitions/dto.AttendanceInfo"
                     }
                 }
             }
@@ -5247,7 +5251,7 @@
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/dto.JobVacancyPayload"
+                        "$ref": "#/definitions/dto.JobVacancyInfo"
                     }
                 }
             }
@@ -5322,6 +5326,17 @@
                 }
             }
         },
+        "dto.DepartmentInfo": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.DepartmentList": {
             "type": "object",
             "properties": {
@@ -5351,17 +5366,6 @@
             "type": "object",
             "properties": {
                 "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "dto.EmployeeInfo": {
-            "type": "object",
-            "properties": {
-                "fullName": {
-                    "type": "string"
-                },
-                "picture": {
                     "type": "string"
                 }
             }
@@ -5654,13 +5658,16 @@
                 }
             }
         },
-        "dto.JobVacancyPayload": {
+        "dto.JobVacancyInfo": {
             "type": "object",
             "properties": {
                 "closedDate": {
                     "type": "string"
                 },
                 "companyName": {
+                    "type": "string"
+                },
+                "companyProfileId": {
                     "type": "string"
                 },
                 "description": {
@@ -5684,7 +5691,7 @@
                 "publishedDate": {
                     "type": "string"
                 },
-                "qualifications": {
+                "qualification": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -5692,14 +5699,23 @@
                 }
             }
         },
-        "dto.LeaveTicketSummary": {
+        "dto.LeaveBalanceInfo": {
             "type": "object",
             "properties": {
+                "employeeId": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
                 "maxQuantity": {
-                    "type": "integer"
+                    "type": "string"
+                },
+                "quantity": {
+                    "type": "string"
                 },
                 "used": {
-                    "type": "integer"
+                    "type": "string"
                 }
             }
         },
@@ -5779,10 +5795,11 @@
                 }
             }
         },
-        "dto.RemoveEmployeesFromShiftRequest": {
+        "dto.RemoveShiftRequest": {
             "type": "object",
             "required": [
-                "employeeIDs"
+                "employeeIDs",
+                "shiftId"
             ],
             "properties": {
                 "employeeIDs": {
@@ -5791,6 +5808,9 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "shiftId": {
+                    "type": "string"
                 }
             }
         },
@@ -5880,41 +5900,22 @@
                 }
             }
         },
-        "dto.ShiftInfo": {
+        "dto.RollingShiftPatternInfo": {
             "type": "object",
             "properties": {
-                "assignments": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.EmployeeInfo"
-                    }
-                },
-                "attendanceRule": {
-                    "$ref": "#/definitions/dto.AttendanceRuleInfo"
-                },
                 "createdAt": {
                     "type": "string"
-                },
-                "dayOfWeek": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
                 },
                 "id": {
                     "type": "string"
                 },
-                "isNightShift": {
-                    "type": "boolean"
+                "order": {
+                    "type": "integer"
+                },
+                "shiftId": {
+                    "type": "string"
                 },
                 "shiftName": {
-                    "type": "string"
-                },
-                "shiftTime": {
-                    "description": "format \"HH:mm - HH:mm\"",
-                    "type": "string"
-                },
-                "totalTime": {
                     "type": "string"
                 },
                 "updatedAt": {
@@ -5922,38 +5923,176 @@
                 }
             }
         },
-        "dto.ShiftRequest": {
+        "dto.RollingShiftPatternRequest": {
             "type": "object",
             "required": [
-                "attendanceRuleId",
-                "dayOfWeek",
-                "endTime",
-                "shiftName",
-                "startTime"
+                "order"
             ],
             "properties": {
-                "attendanceRuleId": {
+                "order": {
+                    "type": "integer"
+                },
+                "shiftId": {
+                    "description": "pilih shift dari daftar",
                     "type": "string"
                 },
-                "dayOfWeek": {
+                "shiftName": {
+                    "description": "fallback nama shift jika tidak memilih shift",
+                    "type": "string"
+                }
+            }
+        },
+        "dto.RollingShiftRuleInfo": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "customPeriodDays": {
+                    "type": "integer"
+                },
+                "departments": {
+                    "description": "info departemen yang diterapkan",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "$ref": "#/definitions/dto.DepartmentInfo"
                     }
                 },
-                "endTime": {
-                    "description": "format \"HH:mm\"`",
+                "id": {
                     "type": "string"
+                },
+                "patterns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.RollingShiftPatternInfo"
+                    }
+                },
+                "period": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.RollingShiftRuleRequest": {
+            "type": "object",
+            "required": [
+                "patterns",
+                "period",
+                "startDate"
+            ],
+            "properties": {
+                "customPeriodDays": {
+                    "type": "integer"
+                },
+                "departmentIds": {
+                    "description": "jika kosong → berlaku ke semua departemen",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "patterns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.RollingShiftPatternRequest"
+                    }
+                },
+                "period": {
+                    "description": "\"weekly\", \"bi_weekly\", \"monthly\", \"custom\"",
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.ShiftInfo": {
+            "type": "object",
+            "properties": {
+                "companyProfileId": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "dateEnd": {
+                    "type": "string"
+                },
+                "dateStart": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
                 },
                 "isNightShift": {
                     "type": "boolean"
                 },
+                "shiftEndTime": {
+                    "type": "string"
+                },
                 "shiftName": {
                     "type": "string"
                 },
-                "startTime": {
-                    "description": "format \"HH:mm\"",
+                "shiftStartTime": {
                     "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "workDays": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.WorkDaySimple"
+                    }
+                }
+            }
+        },
+        "dto.ShiftRequest": {
+            "type": "object",
+            "required": [
+                "dateEnd",
+                "dateStart",
+                "shiftEndTime",
+                "shiftName",
+                "shiftStartTime",
+                "workDayIds"
+            ],
+            "properties": {
+                "dateEnd": {
+                    "type": "string"
+                },
+                "dateStart": {
+                    "type": "string"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "isNightShift": {
+                    "type": "boolean"
+                },
+                "shiftEndTime": {
+                    "type": "string"
+                },
+                "shiftName": {
+                    "type": "string"
+                },
+                "shiftStartTime": {
+                    "type": "string"
+                },
+                "workDayIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -5965,10 +6104,36 @@
                 }
             }
         },
+        "dto.SwitchShiftRequest": {
+            "type": "object",
+            "required": [
+                "employeeIDs",
+                "fromShiftID",
+                "toShiftID"
+            ],
+            "properties": {
+                "employeeIDs": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "fromShiftID": {
+                    "type": "string"
+                },
+                "toShiftID": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.UserInfo": {
             "type": "object",
             "properties": {
                 "email": {
+                    "type": "string"
+                },
+                "employeeId": {
                     "type": "string"
                 },
                 "id": {
@@ -6011,6 +6176,31 @@
             ],
             "properties": {
                 "otp": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.WorkDayData": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.WorkDaySimple"
+                    }
+                }
+            }
+        },
+        "dto.WorkDaySimple": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -6259,6 +6449,9 @@
         },
         {
             "name": "Shift-Management"
+        },
+        {
+            "name": "Attendance-Rule"
         },
         {
             "name": "Work-Leave-Management"

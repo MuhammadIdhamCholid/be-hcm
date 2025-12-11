@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/datatypes"
 )
 
 type JobVacancy struct {
@@ -17,16 +18,14 @@ type JobVacancy struct {
 	CreatedBy      *Employee       `gorm:"foreignKey:CreatedByID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"createdBy,omitempty"`
 	UpdatedBy      *Employee       `gorm:"foreignKey:UpdatedByID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"updatedBy,omitempty"`
 
-	Picture       string `json:"picture,omitempty"`
-	CompanyName   string `gorm:"type:varchar(255);not null" json:"companyName"`
-	Location      string `gorm:"type:varchar(255);not null" json:"location"`
-	Position      string `gorm:"type:varchar(255);not null" json:"position"`
-	JobType       string `gorm:"type:varchar(100);not null" json:"jobType"` // e.g. full-time, part-time
-	Description   string `gorm:"type:text;not null" json:"description"`
-	Qualification string `gorm:"type:text;not null" json:"qualification"`
+	Location      string         `gorm:"type:varchar(255);not null" json:"location"`
+	Position      string         `gorm:"type:varchar(255);not null" json:"position"`
+	JobType       string         `gorm:"type:varchar(100);not null" json:"jobType"` // e.g. full-time, part-time
+	Description   string         `gorm:"type:text;not null" json:"description"`
+	Qualifications datatypes.JSON `gorm:"type:jsonb;not null" json:"qualifications"`
 
-	PublishedDate time.Time  `gorm:"not null" json:"publishedDate"`
-	ClosedDate    *time.Time `json:"closedDate,omitempty"`
+	PublishedDate time.Time `gorm:"not null" json:"publishedDate"`
+	ClosedDate    time.Time `gorm:"not null" json:"closedDate"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`

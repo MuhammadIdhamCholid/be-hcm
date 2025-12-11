@@ -34,74 +34,73 @@ func NewAttendanceManagementService(db *gorm.DB) AttendanceManagementServiceInte
 	}
 }
 
+func (s *AttendanceManagementService) DataAttendance(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataAttendance, error) {
 
-func (s *AttendanceManagementService) DataAttendance(    ctx context.Context,    companyProfileID uuid.UUID) (*dto.DataAttendance, error) {
+	var attendances []models.Attendance
 
-    var attendances []models.Attendance
-    payloads := make([]dto.AttendancePayload, 0)
+	err := s.DB.WithContext(ctx).
+		Preload("Employee").
+		Preload("Shift").
+		Where("company_profile_id = ?", companyProfileID).
+		Order("created_at DESC").
+		Find(&attendances).Error
 
-    err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	if err != nil {
+		return nil, fmt.Errorf("failed to get attendance records: %w", err)
+	}
 
-        // Query attendance
-        if err := tx.
-            Preload("Employee").
-            Preload("Shift").
-            Preload("AttendanceRule").
-            Where("company_profile_id = ?", companyProfileID).
-            Order("created_at DESC").
-            Find(&attendances).Error; err != nil {
-            return fmt.Errorf("failed to get attendance records: %w", err)
-        }
+	result := make([]dto.AttendanceInfo, 0)
 
-        // Mapping ke DTO
-        for _, a := range attendances {
+	for _, a := range attendances {
 
-            var checkIn string
-            var checkOut string
+		// Handle employee ID card number
+		var idCard string
+		if a.Employee.IDCardNumber != nil {
+			idCard = *a.Employee.IDCardNumber
+		}
 
-            if a.CheckInTime != nil {
-                checkIn = a.CheckInTime.Format("15:04") // HH:MM
-            }
-            if a.CheckOutTime != nil {
-                checkOut = a.CheckOutTime.Format("15:04")
-            }
+		// Format check-in & check-out
+		var checkIn string
+		var checkOut string
 
-            p := dto.AttendancePayload{
-                ID:               a.ID.String(),
-                EmployeeID:       a.EmployeeID.String(),
-                ShiftID:          a.ShiftID.String(),
-                CompanyProfileID: a.CompanyProfileID.String(),
-                AttendanceRuleID: a.AttendanceRuleID.String(),
+		if a.CheckInTime != nil {
+			checkIn = a.CheckInTime.Format("15:04:05")
+		}
+		if a.CheckOutTime != nil {
+			checkOut = a.CheckOutTime.Format("15:04:05")
+		}
 
-                EmployeeName: a.Employee.FullName,
-                CheckInTime:  checkIn,
-                CheckOutTime: checkOut,
-                Status:       a.Status,
+		info := dto.AttendanceInfo{
+			ID:         a.ID.String(),
+			EmployeeID: a.EmployeeID.String(),
+			ShiftID:    a.ShiftID.String(),
 
-                Latitude:  a.Latitude,
-                Longitude: a.Longitude,
-                NetworkIP: a.NetworkIP,
+			ShiftName: a.Shift.ShiftName,
+			StartTime: a.Shift.ShiftStartTime.Format("15:04"),
+			EndTime:   a.Shift.ShiftEndTime.Format("15:04"),
 
-                CreatedAt: helpers.DateFormat(a.CreatedAt),
-                UpdatedAt: helpers.DateFormat(a.UpdatedAt),
-            }
+			IDCardNumber: idCard,
+			EmployeeName: a.Employee.FullName,
+			Date:         a.Date.Format("2006-01-02"),
+			CheckInTime:  checkIn,
+			CheckOutTime: checkOut,
+			Status:       a.Status,
 
-            payloads = append(payloads, p)
-        }
+			Latitude:  a.Latitude,
+			Longitude: a.Longitude,
 
-        return nil
-    })
+			CreatedAt: helpers.DateFormat(a.CreatedAt),
+			UpdatedAt: helpers.DateFormat(a.UpdatedAt),
+		}
 
-    if err != nil {
-        return nil, err
-    }
+		result = append(result, info)
+	}
 
-    return &dto.DataAttendance{
-        Count: len(payloads),
-        Data:  payloads,
-    }, nil
+	return &dto.DataAttendance{
+		Count: len(result),
+		Data:  result,
+	}, nil
 }
-
 
 // func (s *AttendanceManagementService) SearchAttendanceEmployee(companyProfileID uuid.UUID, searchQuery string, date string, attendanceType string, status string) (*dto.DataAttendance, error) {
 // 	var (
@@ -335,4 +334,3 @@ func (s *AttendanceManagementService) DataAttendance(    ctx context.Context,   
 
 // 	return buf.Bytes(), "attendance.pdf", nil
 // }
-

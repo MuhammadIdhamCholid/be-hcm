@@ -6,15 +6,12 @@ import (
 	"github.com/google/uuid"
 )
 
-type EmployeeShift struct {
+type ShiftAssignment struct {
 	ID uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
 
 	EmployeeID       uuid.UUID `gorm:"type:uuid;index" json:"employeeId"`
 	ShiftID          uuid.UUID `gorm:"type:uuid;index" json:"shiftId"`
 	CompanyProfileID uuid.UUID `gorm:"type:uuid;index" json:"companyProfileId"`
-
-	StartDate time.Time  `json:"startDate"`        // tanggal shift mulai berlaku
-	EndDate   *time.Time `json:"endDate,omitempty"` // null = masih aktif
 
 	IsActive bool `gorm:"default:false" json:"isActive"`
 

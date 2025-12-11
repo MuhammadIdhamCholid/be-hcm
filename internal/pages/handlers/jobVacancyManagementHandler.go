@@ -33,7 +33,7 @@ func NewJobVacancyManagementHandler(jobVacancyManagementHandler services.JobVaca
 // @Param picture formData file true "Job image"
 // @Param qualification formData []string true "List of qualifications"
 // @Produce json
-// @Success 201 {object} dto.JobVacancyPayload "Job vacancy created successfully"
+// @Success 201 {object} dto.JobVacancyInfo "Job vacancy created successfully"
 // @Failure 400 {object} dto.Error "Invalid payload, missing picture, or qualifications"
 // @Failure 500 {object} dto.Error "Failed to create job vacancy"
 // @Router /api/job-vacancy/create [post]
@@ -44,20 +44,6 @@ func (h *JobVacancyManagementHandler) CreateJobVacancyHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid request payload",
 			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if req.Picture == nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "picture is required",
-		})
-		return
-	}
-
-	if len(req.Qualification) == 0 {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "at least one qualification is required",
 		})
 		return
 	}
@@ -114,7 +100,7 @@ func (h *JobVacancyManagementHandler) CreateJobVacancyHandler(c *gin.Context) {
 // @Param picture formData file false "Job image"
 // @Param qualification formData []string false "List of qualifications"
 // @Produce json
-// @Success 200 {object} dto.JobVacancyPayload "Job vacancy updated successfully"
+// @Success 200 {object} dto.JobVacancyInfo "Job vacancy updated successfully"
 // @Failure 400 {object} dto.Error "Invalid payload or job vacancy ID"
 // @Failure 500 {object} dto.Error "Failed to update job vacancy"
 // @Router /api/job-vacancy/update/{job_vacancy_id} [put]
@@ -135,18 +121,6 @@ func (h *JobVacancyManagementHandler) UpdateJobVacancyHandler(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid request payload",
 			Detail:  err.Error(),
-		})
-		return
-	}
-
-	file, err := c.FormFile("picture")
-	if err == nil {
-		req.Picture = file
-	}
-
-	if len(req.Qualification) == 0 {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "at least one qualification is required",
 		})
 		return
 	}
@@ -320,7 +294,7 @@ func (h *JobVacancyManagementHandler) DataJobVacancyHandler(c *gin.Context) {
 // @Tags Job-Vacancy-Management
 // @Param job_vacancy_id path string true "Job vacancy ID"
 // @Produce json
-// @Success 200 {object} dto.JobVacancyPayload "Job vacancy detail fetched successfully"
+// @Success 200 {object} dto.JobVacancyInfo "Job vacancy detail fetched successfully"
 // @Failure 400 {object} dto.Error "Invalid job vacancy ID or company ID"
 // @Failure 500 {object} dto.Error "Failed to fetch job vacancy detail"
 // @Router /api/job-vacancy/detail/{job_vacancy_id} [get]

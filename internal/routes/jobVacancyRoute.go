@@ -52,5 +52,4 @@ func JobVacancyRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB
 			middleware.CasbinMiddleware(enforcer),
 		)
 	}
-
 }

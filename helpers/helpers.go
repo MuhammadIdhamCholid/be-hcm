@@ -8,11 +8,48 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/xuri/excelize/v2"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 	"gorm.io/datatypes"
 )
+
+func ParseFlexibleDate(dateStr string) (*time.Time, error) {
+	if dateStr == "" {
+		return nil, nil
+	}
+
+	layouts := []string{
+		time.RFC3339,       // 2025-12-08T00:00:00.000Z
+		"2006-01-02",       // 2025-12-08
+		"2006-01-02 15:04", // optional
+	}
+
+	var t time.Time
+	var err error
+
+	for _, layout := range layouts {
+		t, err = time.Parse(layout, dateStr)
+		if err == nil {
+			return &t, nil
+		}
+	}
+
+	return nil, err
+}
+
+
+func NormalizeStringSlice(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		t := strings.TrimSpace(s)
+		if t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
 
 
 func SafeString(fn func() string) string {
@@ -200,4 +237,18 @@ func CombineDateWithHHMM(date time.Time, hhmm string, loc *time.Location) (time.
 		hour, min, 0, 0,
 		loc,
 	), nil
+}
+
+func UuidToString(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
+}
+
+func StringOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

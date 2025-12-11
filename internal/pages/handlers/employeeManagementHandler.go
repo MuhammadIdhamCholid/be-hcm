@@ -7,7 +7,6 @@ import (
 	"humadify/internal/pages/services"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -564,74 +563,74 @@ func (h *EmployeeManagementHandler) ExportEmployeesHandler(c *gin.Context) {
 	}
 }
 
-// SearchEmployeesHandler godoc
-// @ID SearchEmployeesHandler
-// @Summary Search Employees
-// @Description Search employees by name, email, or other attributes using a query string.
-// @Tags Employee-Management
-// @Security BearerToken
-// @Accept json
-// @Produce json
-// @Param q query string true "Search query (e.g. employee name, email)"
-// @Success 200 {object} dto.DataEmployee "List of matching employees"
-// @Failure 400 {object} dto.Error "Invalid request parameters or missing query"
-// @Failure 401 {object} dto.Error "Unauthorized - missing or invalid credentials"
-// @Failure 500 {object} dto.Error "Failed to search employees"
-// @Router /api/employee/search [get]
-func (h *EmployeeManagementHandler) SearchEmployeesHandler(c *gin.Context) {
-	searchQuery := strings.TrimSpace(c.Query("q"))
-	if searchQuery == "" {
-		log.Println("[WARN] SearchEmployeesHandler - empty search query")
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "query parameter 'q' is required",
-		})
-		return
-	}
+// // SearchEmployeesHandler godoc
+// // @ID SearchEmployeesHandler
+// // @Summary Search Employees
+// // @Description Search employees by name, email, or other attributes using a query string.
+// // @Tags Employee-Management
+// // @Security BearerToken
+// // @Accept json
+// // @Produce json
+// // @Param q query string true "Search query (e.g. employee name, email)"
+// // @Success 200 {object} dto.DataEmployee "List of matching employees"
+// // @Failure 400 {object} dto.Error "Invalid request parameters or missing query"
+// // @Failure 401 {object} dto.Error "Unauthorized - missing or invalid credentials"
+// // @Failure 500 {object} dto.Error "Failed to search employees"
+// // @Router /api/employee/search [get]
+// func (h *EmployeeManagementHandler) SearchEmployeesHandler(c *gin.Context) {
+// 	searchQuery := strings.TrimSpace(c.Query("q"))
+// 	if searchQuery == "" {
+// 		log.Println("[WARN] SearchEmployeesHandler - empty search query")
+// 		c.JSON(http.StatusBadRequest, dto.Error{
+// 			Message: "query parameter 'q' is required",
+// 		})
+// 		return
+// 	}
 
-	if len(searchQuery) < 2 {
-		log.Printf("[WARN] SearchEmployeesHandler - query too short: %q", searchQuery)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "search query must be at least 2 characters long",
-		})
-		return
-	}
+// 	if len(searchQuery) < 2 {
+// 		log.Printf("[WARN] SearchEmployeesHandler - query too short: %q", searchQuery)
+// 		c.JSON(http.StatusBadRequest, dto.Error{
+// 			Message: "search query must be at least 2 characters long",
+// 		})
+// 		return
+// 	}
 
-	userIDStr := middleware.GetUserID(c)
-	companyProfileIDStr := middleware.GetCompanyProfileID(c)
+// 	userIDStr := middleware.GetUserID(c)
+// 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		log.Printf("[ERROR] SearchEmployeesHandler - invalid user ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
+// 	userID, err := uuid.Parse(userIDStr)
+// 	if err != nil {
+// 		log.Printf("[ERROR] SearchEmployeesHandler - invalid user ID: %v", err)
+// 		c.JSON(http.StatusBadRequest, dto.Error{
+// 			Message: "invalid user ID",
+// 			Detail:  err.Error(),
+// 		})
+// 		return
+// 	}
 
-	companyProfileID, err := uuid.Parse(companyProfileIDStr)
-	if err != nil {
-		log.Printf("[ERROR] SearchEmployeesHandler - invalid company profile ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company profile ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
+// 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
+// 	if err != nil {
+// 		log.Printf("[ERROR] SearchEmployeesHandler - invalid company profile ID: %v", err)
+// 		c.JSON(http.StatusBadRequest, dto.Error{
+// 			Message: "invalid company profile ID",
+// 			Detail:  err.Error(),
+// 		})
+// 		return
+// 	}
 
-	resp, err := h.EmployeeManagementService.SearchEmployees(userID, companyProfileID, searchQuery)
-	if err != nil {
-		log.Printf("[ERROR] SearchEmployeesHandler - failed to search employees: %v", err)
-		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to search employees",
-			Detail:  err.Error(),
-		})
-		return
-	}
+// 	resp, err := h.EmployeeManagementService.SearchEmployees(userID, companyProfileID, searchQuery)
+// 	if err != nil {
+// 		log.Printf("[ERROR] SearchEmployeesHandler - failed to search employees: %v", err)
+// 		c.JSON(http.StatusInternalServerError, dto.Error{
+// 			Message: "failed to search employees",
+// 			Detail:  err.Error(),
+// 		})
+// 		return
+// 	}
 
-	log.Printf("[INFO] SearchEmployeesHandler - found %d employees for query %q", resp.Count, searchQuery)
-	c.JSON(http.StatusOK, dto.DataEmployee{
-		Count: resp.Count,
-		Data:  resp.Data,
-	})
-}
+// 	log.Printf("[INFO] SearchEmployeesHandler - found %d employees for query %q", resp.Count, searchQuery)
+// 	c.JSON(http.StatusOK, dto.DataEmployee{
+// 		Count: resp.Count,
+// 		Data:  resp.Data,
+// 	})
+// }

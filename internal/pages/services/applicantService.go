@@ -2,12 +2,13 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
 	"humadify/internal/utils"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,7 +20,7 @@ type ApplicantServiceInterface interface {
 	CreateApplicant(req *dto.ApplicantRequest, jobVacancyID, companyID uuid.UUID, ipAddress string) (*dto.ApplicantPayload, error)
 
 	DataJobVacancy(ctx context.Context, limit int) (*dto.DataJobVacancy, error)
-	DetailJobVacancy(ctx context.Context, jobVacancyID uuid.UUID) (*dto.JobVacancyPayload, error)
+	DetailJobVacancy(ctx context.Context, jobVacancyID uuid.UUID) (*dto.JobVacancyInfo, error)
 }
 
 type ApplicantService struct {
@@ -65,10 +66,16 @@ func (s *ApplicantService) LogApplicantAction(tx *gorm.DB, applicantID uuid.UUID
 }
 
 func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.DataJobVacancy, error) {
-	var jobs []models.JobVacancy
 	now := time.Now()
 
+	var jobs []models.JobVacancy
+
+	// FETCH DATA dgn aturan:
+	// 1. published_date <= now
+	// 2. closed_date IS NULL atau closed_date > now
 	if err := s.DB.
+		Preload("CompanyProfile").
+		Where("published_date <= ?", now).
 		Where("closed_date IS NULL OR closed_date > ?", now).
 		Order("published_date DESC").
 		Limit(limit).
@@ -76,87 +83,103 @@ func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.
 		return nil, fmt.Errorf("failed to fetch job vacancies for landing page: %w", err)
 	}
 
+	// COUNT dgn filter yg sama
 	var count int64
 	if err := s.DB.Model(&models.JobVacancy{}).
+		Where("published_date <= ?", now).
 		Where("closed_date IS NULL OR closed_date > ?", now).
 		Count(&count).Error; err != nil {
 		return nil, fmt.Errorf("failed to count job vacancies: %w", err)
 	}
 
-	var payloads []dto.JobVacancyPayload
+	// Build Payload
+	payloads := make([]dto.JobVacancyInfo, 0, len(jobs))
+
 	for _, job := range jobs {
+
 		var pictureURL string
-		if job.Picture != "" {
-			url, err := utils.GeneratePresignedURL(ctx, job.Picture, 24*time.Hour)
-			if err == nil {
+		if job.CompanyProfile != nil && job.CompanyProfile.Picture != "" {
+			if url, err := utils.GeneratePresignedURL(ctx, job.CompanyProfile.Picture, 24*time.Hour); err == nil {
 				pictureURL = url
 			}
 		}
 
-		payload := dto.JobVacancyPayload{
-			CompanyName:   job.CompanyName,
-			Location:      job.Location,
-			Position:      job.Position,
-			JobType:       job.JobType,
-			Description:   job.Description,
-			Qualification: strings.Split(job.Qualification, "\n"),
-			PublishedDate: job.PublishedDate.Format("02 January 2006"),
-			Picture:       pictureURL,
+		// Decode qualifications
+		var qualList []string
+		if len(job.Qualifications) > 0 {
+			_ = json.Unmarshal(job.Qualifications, &qualList)
 		}
+		qualList = helpers.NormalizeStringSlice(qualList)
 
-		if job.ClosedDate != nil {
-			payload.ClosedDate = job.ClosedDate.Format("02 January 2006")
-		}
-
-		payloads = append(payloads, payload)
+		payloads = append(payloads, dto.JobVacancyInfo{
+			ID:               job.ID.String(),
+			CompanyProfileID: job.CompanyProfileID.String(),
+			Picture:          pictureURL,
+			CompanyName:      job.CompanyProfile.Name,
+			Location:         job.Location,
+			Position:         job.Position,
+			JobType:          job.JobType,
+			Description:      job.Description,
+			Qualification:    qualList,
+			PublishedDate:    helpers.DateFormat(job.PublishedDate),
+			ClosedDate:       helpers.DateFormat(job.ClosedDate),
+		})
 	}
 
-	resp := &dto.DataJobVacancy{
+	return &dto.DataJobVacancy{
 		Count: int(count),
 		Data:  payloads,
-	}
-
-	return resp, nil
+	}, nil
 }
 
-func (s *ApplicantService) DetailJobVacancy(ctx context.Context, jobVacancyID uuid.UUID) (*dto.JobVacancyPayload, error) {
+
+func (s *ApplicantService) DetailJobVacancy(ctx context.Context, jobVacancyID uuid.UUID) (*dto.JobVacancyInfo, error) {
 	var job models.JobVacancy
 
 	if err := s.DB.
+		Preload("CompanyProfile").
 		Where("id = ?", jobVacancyID).
 		First(&job).Error; err != nil {
+
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, fmt.Errorf("job vacancy not found")
 		}
+
 		return nil, fmt.Errorf("failed to fetch job vacancy detail: %w", err)
 	}
 
+	// --- Picture dari CompanyProfile ---
 	var pictureURL string
-	if job.Picture != "" {
-		url, err := utils.GeneratePresignedURL(ctx, job.Picture, 24*time.Hour)
-		if err == nil {
+	if job.CompanyProfile != nil && job.CompanyProfile.Picture != "" {
+		if url, err := utils.GeneratePresignedURL(ctx, job.CompanyProfile.Picture, 24*time.Hour); err == nil {
 			pictureURL = url
 		}
 	}
 
-	resp := &dto.JobVacancyPayload{
-		ID:            job.ID.String(),
-		CompanyName:   job.CompanyName,
-		Location:      job.Location,
-		Position:      job.Position,
-		JobType:       job.JobType,
-		Description:   job.Description,
-		Qualification: strings.Split(job.Qualification, "\n"),
-		PublishedDate: job.PublishedDate.Format("02 January 2006"),
-		Picture:       pictureURL,
+	// --- Decode qualifications JSON ---
+	var qualList []string
+	if len(job.Qualifications) > 0 {
+		_ = json.Unmarshal(job.Qualifications, &qualList)
 	}
+	qualList = helpers.NormalizeStringSlice(qualList)
 
-	if job.ClosedDate != nil {
-		resp.ClosedDate = job.ClosedDate.Format("02 January 2006")
+	resp := &dto.JobVacancyInfo{
+		ID:               job.ID.String(),
+		CompanyProfileID: job.CompanyProfileID.String(),
+		Picture:          pictureURL,
+		CompanyName:      job.CompanyProfile.Name,
+		Location:         job.Location,
+		Position:         job.Position,
+		JobType:          job.JobType,
+		Description:      job.Description,
+		Qualification:    qualList,
+		PublishedDate:    helpers.DateFormat(job.PublishedDate),
+		ClosedDate:       helpers.DateFormat(job.ClosedDate),
 	}
 
 	return resp, nil
 }
+
 
 func (s *ApplicantService) CreateApplicant(req *dto.ApplicantRequest, jobVacancyID, companyID uuid.UUID, ipAddress string) (*dto.ApplicantPayload, error) {
 	ctx := context.Background()

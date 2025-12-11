@@ -28,9 +28,9 @@ func SetupRouter(db *gorm.DB, enforcer *casbin.Enforcer) *gin.Engine {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"*"},
-		AllowMethods:     []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "ngrok-skip-browser-warning"},
+		AllowOrigins:     []string{"https://humadify.oemahsolution.com","http://192.168.100.9:5173", "https://192.168.100.17:5173", "https://192.168.100.102"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 		MaxAge:           12 * time.Hour,
@@ -53,6 +53,8 @@ func SetupRouter(db *gorm.DB, enforcer *casbin.Enforcer) *gin.Engine {
 	AuthenticationRoutes(api, enforcer, db)
 	DepartmentRoutes(api, enforcer, db)
 	RoleAndPermissionRoutes(api, enforcer, db)
+	AttendanceRuleRoutes(api, enforcer, db)
+	AssignShiftRoutes(api, enforcer, db)
 	ShiftRoutes(api, enforcer, db)
 	EmployeeRoutes(api, enforcer, db)
 	WorkLeaveRoutes(api, enforcer, db)

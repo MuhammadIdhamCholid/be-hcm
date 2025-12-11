@@ -134,3 +134,52 @@ func SeedDefaultPermissions(tx *gorm.DB, companyProfileID uuid.UUID) error {
 	}
 	return nil
 }
+
+
+func SeedWorkDays(db *gorm.DB, companyProfileID uuid.UUID) error {
+
+	// Cek apakah data sudah ada
+	var count int64
+	if err := db.Model(&models.WorkDay{}).
+		Where("company_profile_id = ?", companyProfileID).
+		Count(&count).Error; err != nil {
+
+		return err
+	}
+
+	// Kalau sudah ada, skip
+	if count > 0 {
+		return nil
+	}
+
+	// List hari
+	days := []string{
+		"Senin",
+		"Selasa",
+		"Rabu",
+		"Kamis",
+		"Jumat",
+		"Sabtu",
+		"Minggu",
+	}
+
+	now := time.Now()
+
+	var seeds []models.WorkDay
+	for _, day := range days {
+		seeds = append(seeds, models.WorkDay{
+			ID:               uuid.New(),
+			CompanyProfileID: companyProfileID,
+			Name:             day,
+			CreatedAt:        now,
+			UpdatedAt:        now,
+		})
+	}
+
+	// Insert batch
+	if err := db.Create(&seeds).Error; err != nil {
+		return err
+	}
+
+	return nil
+}

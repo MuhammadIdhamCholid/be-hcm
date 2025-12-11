@@ -22,75 +22,27 @@ func NewShiftHandler(shiftService services.ShiftServiceInterface) *ShiftHandler 
 	}
 }
 
-// GetAttendanceRuleHandler godoc
-// @ID GetAttendanceRuleHandler
+
+// GetWorkDaysHandler godoc
+// @ID GetWorkDays
 // @Security BearerToken
-// @Tags Attendance-Rule
-// @Summary Get attendance rule for the authenticated company
-// @Description Retrieve the company's attendance rule (only one rule per company)
+// @Summary Get work days
+// @Description Retrieve work days for the authenticated company
+// @Tags Shift-Management
 // @Produce json
-// @Success 200 {object} dto.AttendanceRuleInfo "Attendance rule found"
-// @Success 204 "No attendance rule exists"
-// @Failure 400 {object} dto.Error "Invalid company ID"
-// @Failure 500 {object} dto.Error "Failed to fetch attendance rule"
-// @Router /api/attendance-rule/data [get]
-func (h *ShiftHandler) GetAttendanceRuleHandler(c *gin.Context) {
+// @Success 200 {object} dto.WorkDayData "Work days fetched successfully"
+// @Failure 400 {object} dto.Error "Invalid companyProfileID"
+// @Failure 500 {object} dto.Error "Failed to fetch work days"
+// @Router /api/shift/work-days [get]
+// ShiftHandler
+func (h *ShiftHandler) GetWorkDaysHandler(c *gin.Context) {
+	ctx := c.Request.Context()
 	companyIDStr := middleware.GetCompanyProfileID(c)
-
-	companyProfileID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		log.Printf("[ERROR] GetAttendanceRuleHandler - invalid company ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	resp, err := h.ShiftService.GetAttendanceRule(companyProfileID)
-	if err != nil {
-		log.Printf("[ERROR] GetAttendanceRuleHandler - failed fetch: %v", err)
-		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to fetch attendance rule",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if resp == nil {
-		c.Status(http.StatusNoContent)
-		return
-	}
-
-	c.JSON(http.StatusOK, resp)
-}
-
-// CreateAttendanceRuleHandler godoc
-// @ID CreateAttendanceRuleHandler
-// @Security BearerToken
-// @Tags Attendance-Rule
-// @Summary Create a new attendance rule
-// @Description Create a new attendance rule for the authenticated company
-// @Accept json
-// @Produce json
-// @Param payload body dto.AttendanceRuleRequest true "Attendance Rule payload"
-// @Success 201 {object} dto.AttendanceRuleInfo "Attendance rule created successfully"
-// @Failure 400 {object} dto.Error "Invalid request payload or IDs"
-// @Failure 500 {object} dto.Error "Failed to create attendance rule"
-// @Router /api/attendance-rule/create [post]
-func (h *ShiftHandler) CreateAttendanceRuleHandler(c *gin.Context) {
-	var req dto.AttendanceRuleRequest
-
 	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-	ipAddress := c.ClientIP()
-	if ipAddress == "" {
-		ipAddress = "unknown"
-	}
 
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceRuleHandler - invalid user ID: %v", err)
+		log.Printf("[ERROR] GetWorkDaysHandler - invalid user ID: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid user ID",
 			Detail:  err.Error(),
@@ -100,7 +52,7 @@ func (h *ShiftHandler) CreateAttendanceRuleHandler(c *gin.Context) {
 
 	companyProfileID, err := uuid.Parse(companyIDStr)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceRuleHandler - invalid company ID: %v", err)
+		log.Printf("[ERROR] GetWorkDaysHandler - invalid company ID: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
 			Message: "invalid company ID",
 			Detail:  err.Error(),
@@ -108,174 +60,20 @@ func (h *ShiftHandler) CreateAttendanceRuleHandler(c *gin.Context) {
 		return
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] CreateAttendanceRuleHandler - invalid request payload: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request payload",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	resp, err := h.ShiftService.CreateAttendanceRule(userID, companyProfileID, ipAddress, req)
+	data, err := h.ShiftService.GetWorkDays(ctx, userID, companyProfileID)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceRuleHandler - failed to create attendance rule: %v", err)
+		log.Printf("[ERROR] GetWorkDaysHandler - failed to fetch work days: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to create attendance rule",
+			Message: "failed to fetch work days",
 			Detail:  err.Error(),
 		})
 		return
 	}
 
-	log.Printf("[INFO] CreateAttendanceRuleHandler - attendance rule created successfully by user ID: %s, company ID: %s", userIDStr, companyIDStr)
-	c.JSON(http.StatusCreated, resp)
+	log.Printf("[INFO] GetWorkDaysHandler - work days count: %d", data.Count)
+	c.JSON(http.StatusOK, data)
 }
 
-// UpdateAttendanceRuleHandler godoc
-// @ID UpdateAttendanceRuleHandler
-// @Security BearerToken
-// @Tags Attendance-Rule
-// @Summary Update existing attendance rule
-// @Description Update the attendance rule for the authenticated company
-// @Accept json
-// @Produce json
-// @Param payload body dto.AttendanceRuleRequest true "Attendance Rule payload"
-// @Success 200 {object} dto.AttendanceRuleInfo "Attendance rule updated successfully"
-// @Failure 400 {object} dto.Error "Invalid payload or IDs"
-// @Failure 404 {object} dto.Error "Attendance rule does not exist"
-// @Failure 500 {object} dto.Error "Failed to update attendance rule"
-// @Router /api/attendance-rule/update/{attendance_rule_id} [put]
-func (h *ShiftHandler) UpdateAttendanceRuleHandler(c *gin.Context) {
-	var req dto.AttendanceRuleRequest
-
-	param := c.Param("attendance_rule_id")
-
-	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-	ipAddress := c.ClientIP()
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	companyProfileID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	attendanceRuleID, err := uuid.Parse(param)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid attendance rule ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request payload",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	resp, err := h.ShiftService.UpdateAttendanceRule(userID, attendanceRuleID, companyProfileID, ipAddress, req)
-	if err != nil {
-		if strings.Contains(err.Error(), "does not exist") {
-			c.JSON(http.StatusNotFound, dto.Error{
-				Message: "attendance rule not found",
-				Detail:  err.Error(),
-			})
-			return
-		}
-
-		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to update attendance rule",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	c.JSON(http.StatusOK, resp)
-}
-
-// DeleteAttendanceRuleHandler godoc
-// @ID DeleteAttendanceRuleHandler
-// @Security BearerToken
-// @Tags Attendance-Rule
-// @Summary Delete attendance rule
-// @Description Delete the attendance rule for the authenticated company
-// @Produce json
-// @Success 200 {object} dto.Success "Attendance rule deleted successfully"
-// @Failure 400 {object} dto.Error "Invalid IDs"
-// @Failure 404 {object} dto.Error "Attendance rule not found"
-// @Failure 500 {object} dto.Error "Failed to delete attendance rule"
-// @Router /api/attendance-rule/delete/{attendance_rule_id} [delete]
-func (h *ShiftHandler) DeleteAttendanceRuleHandler(c *gin.Context) {
-	param := c.Param("attendance_rule_id")
-
-	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-	ipAddress := c.ClientIP()
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	companyProfileID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-		attendanceRuleID, err := uuid.Parse(param)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid attendance rule ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	err = h.ShiftService.DeleteAttendanceRule(userID,attendanceRuleID, companyProfileID, ipAddress)
-	if err != nil {
-		if strings.Contains(err.Error(), "does not exist") {
-			c.JSON(http.StatusNotFound, dto.Error{
-				Message: "attendance rule not found",
-				Detail:  err.Error(),
-			})
-			return
-		}
-
-		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to delete attendance rule",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	c.JSON(http.StatusOK, dto.Success{
-		Message: "attendance rule deleted successfully",
-	})
-}
 
 // CreateShiftHandler godoc
 // @ID CreateShiftHandler
@@ -291,7 +89,7 @@ func (h *ShiftHandler) DeleteAttendanceRuleHandler(c *gin.Context) {
 // @Failure 500 {object} dto.Error "Failed to create shift"
 // @Router /api/shift/create [post]
 func (h *ShiftHandler) CreateShiftHandler(c *gin.Context) {
-	
+
 	ctx := c.Request.Context()
 
 	var req dto.ShiftRequest
@@ -530,216 +328,57 @@ func (h *ShiftHandler) DataShiftHandler(c *gin.Context) {
 	})
 }
 
-// DetailShiftHandler godoc
-// @ID DetailShiftHandler
-// @Security BearerToken
-// @Summary Get shift detail
-// @Description Retrieve detailed information about a specific shift by ID
-// @Tags Shift-Management
-// @Produce json
-// @Param shift_id path string true "Shift ID"
-// @Success 200 {object} dto.ShiftInfo "Shift retrieved successfully"
-// @Failure 400 {object} dto.Error "Invalid company ID or shift ID"
-// @Failure 404 {object} dto.Error "Shift not found"
-// @Router /api/shift/detail/{shift_id} [get]
-func (h *ShiftHandler) DetailShiftHandler(c *gin.Context) {
-	param := c.Param("shift_id")
+// // DetailShiftHandler godoc
+// // @ID DetailShiftHandler
+// // @Security BearerToken
+// // @Summary Get shift detail
+// // @Description Retrieve detailed information about a specific shift by ID
+// // @Tags Shift-Management
+// // @Produce json
+// // @Param shift_id path string true "Shift ID"
+// // @Success 200 {object} dto.ShiftInfo "Shift retrieved successfully"
+// // @Failure 400 {object} dto.Error "Invalid company ID or shift ID"
+// // @Failure 404 {object} dto.Error "Shift not found"
+// // @Router /api/shift/detail/{shift_id} [get]
+// func (h *ShiftHandler) DetailShiftHandler(c *gin.Context) {
+// 	param := c.Param("shift_id")
 
-	ctx := c.Request.Context()
-	companyIDStr := middleware.GetCompanyProfileID(c)
-	companyID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		log.Printf("[ERROR] DetailShiftHandler - invalid company ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
+// 	ctx := c.Request.Context()
+// 	companyIDStr := middleware.GetCompanyProfileID(c)
+// 	companyID, err := uuid.Parse(companyIDStr)
+// 	if err != nil {
+// 		log.Printf("[ERROR] DetailShiftHandler - invalid company ID: %v", err)
+// 		c.JSON(http.StatusBadRequest, dto.Error{
+// 			Message: "invalid company ID",
+// 			Detail:  err.Error(),
+// 		})
+// 		return
+// 	}
 
-	shiftID, err := uuid.Parse(param)
-	if err != nil {
-		log.Printf("[ERROR] DetailShiftHandler - invalid parameter shift ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid shift ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
+// 	shiftID, err := uuid.Parse(param)
+// 	if err != nil {
+// 		log.Printf("[ERROR] DetailShiftHandler - invalid parameter shift ID: %v", err)
+// 		c.JSON(http.StatusBadRequest, dto.Error{
+// 			Message: "invalid shift ID",
+// 			Detail:  err.Error(),
+// 		})
+// 		return
+// 	}
 
-	resp, err := h.ShiftService.DetailShift(ctx, companyID, shiftID)
-	if err != nil {
-		log.Printf("[ERROR] DetailShiftHandler - failed to get shift: %v", err)
-		c.JSON(http.StatusNotFound, dto.Error{
-			Message: "shift not found",
-			Detail:  err.Error(),
-		})
-		return
-	}
+// 	resp, err := h.ShiftService.DetailShift(ctx, companyID, shiftID)
+// 	if err != nil {
+// 		log.Printf("[ERROR] DetailShiftHandler - failed to get shift: %v", err)
+// 		c.JSON(http.StatusNotFound, dto.Error{
+// 			Message: "shift not found",
+// 			Detail:  err.Error(),
+// 		})
+// 		return
+// 	}
 
-	log.Printf("[INFO] DetailShiftHandler - shift retrieved successfully, shift ID: %s, company ID: %s", shiftID, companyIDStr)
-	c.JSON(http.StatusOK, resp)
-}
+// 	log.Printf("[INFO] DetailShiftHandler - shift retrieved successfully, shift ID: %s, company ID: %s", shiftID, companyIDStr)
+// 	c.JSON(http.StatusOK, resp)
+// }
 
-// AssignShiftToEmployeesHandler godoc
-// @ID AssignShiftToEmployees
-// @Security BearerToken
-// @Summary Assign shift to multiple employees
-// @Description Assign a specific shift to one or more employees within the authenticated user's company.
-// @Tags Shift-Management
-// @Accept json
-// @Produce json
-// @Param payload body dto.AssignShiftRequest true "Shift assignment request"
-// @Success 200 {object} dto.EmployeePayload "Shift assigned successfully"
-// @Failure 400 {object} dto.Error "Invalid request payload or parameters"
-// @Failure 401 {object} dto.Error "Unauthorized"
-// @Failure 500 {object} dto.Error "Internal server error"
-// @Router /api/shift/assign-shift [post]
-func (h *ShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
-	var req dto.AssignShiftRequest
-
-	ctx := c.Request.Context()
-
-	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-
-	ipAddress := c.ClientIP()
-	if ipAddress == "" {
-		ipAddress = "unknown"
-	}
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid user ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	companyProfileID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid company ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid request payload: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request payload",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if len(req.EmployeeIDs) == 0 {
-		log.Println("[ERROR] AssignShiftToEmployeesHandler - employeeIds cannot be empty")
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "employeeIds cannot be empty",
-			Detail:  "at least one employee must be selected",
-		})
-		return
-	}
-
-	resp, err := h.ShiftService.AssignShiftToEmployees(ctx, userID, companyProfileID, req, ipAddress)
-	if err != nil {
-		log.Printf("[ERROR] AssignShiftToEmployeesHandler - failed to assign shift: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "failed to assign shift to employees",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	log.Printf("[INFO] AssignShiftToEmployeesHandler - assigned shift '%s' to %d employees (userID: %s, companyID: %s)", req.ShiftID, len(req.EmployeeIDs), userIDStr, companyIDStr)
-	c.JSON(http.StatusOK, resp)
-}
-
-// SwitchEmployeeShiftHandler godoc
-// @ID SwitchEmployeeShift
-// @Security BearerToken
-// @Summary Switch employees to another shift
-// @Description Switch one or more employees to a different shift within the authenticated user's company.
-// @Tags Shift-Management
-// @Accept json
-// @Produce json
-// @Param payload body dto.AssignShiftRequest true "Switch shift request"
-// @Success 200 {object} dto.ShiftInfo "Shift switched successfully"
-// @Failure 400 {object} dto.Error "Invalid request payload or parameters"
-// @Failure 401 {object} dto.Error "Unauthorized"
-// @Failure 500 {object} dto.Error "Internal server error"
-// @Router /api/shift/switch [post]
-func (h *ShiftHandler) SwitchEmployeeShiftHandler(c *gin.Context) {
-	var req dto.AssignShiftRequest
-	ctx := c.Request.Context()
-
-	// Ambil userID & companyProfileID dari middleware
-	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-
-	ipAddress := c.ClientIP()
-	if ipAddress == "" {
-		ipAddress = "unknown"
-	}
-
-	userID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		log.Printf("[ERROR] SwitchEmployeeShiftHandler - invalid user ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	companyProfileID, err := uuid.Parse(companyIDStr)
-	if err != nil {
-		log.Printf("[ERROR] SwitchEmployeeShiftHandler - invalid company ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	// Bind JSON request
-	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] SwitchEmployeeShiftHandler - invalid request payload: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request payload",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	if len(req.EmployeeIDs) == 0 {
-		log.Println("[ERROR] SwitchEmployeeShiftHandler - employeeIds cannot be empty")
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "employeeIds cannot be empty",
-			Detail:  "at least one employee must be selected",
-		})
-		return
-	}
-
-	// Panggil service switch shift
-	resp, err := h.ShiftService.SwitchEmployeeShift(ctx, userID, companyProfileID, req, ipAddress)
-	if err != nil {
-		log.Printf("[ERROR] SwitchEmployeeShiftHandler - failed to switch shift: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "failed to switch employees to shift",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
-	log.Printf("[INFO] SwitchEmployeeShiftHandler - switched shift '%s' to %d employees (userID: %s, companyID: %s)", req.ShiftID, len(req.EmployeeIDs), userIDStr, companyIDStr)
-	c.JSON(http.StatusOK, resp)
-}
 
 
 // GetAssignedShiftDataHandler godoc
@@ -794,92 +433,265 @@ func (h *ShiftHandler) SwitchEmployeeShiftHandler(c *gin.Context) {
 // 	c.JSON(http.StatusOK, resp)
 // }
 
-// RemoveEmployeesFromShiftHandler godoc
-// @ID RemoveEmployeesFromShift
+
+
+// GetRollingShiftRulesHandler godoc
+// @ID GetRollingShiftRulesHandler
 // @Security BearerToken
-// @Summary Remove employees from a shift
-// @Description Remove one or more employees from a specific shift
+// @Tags Rolling-Shift
+// @Summary Get rolling shift rules for the authenticated company
+// @Description Retrieve all rolling shift rules for a company
+// @Produce json
+// @Success 200 {array} dto.RollingShiftRuleInfo "List of rolling shift rules"
+// @Failure 400 {object} dto.Error "Invalid company ID"
+// @Failure 500 {object} dto.Error "Failed to fetch rolling shift rules"
+// @Router /api/rolling-shift-rules/data [get]
+func (h *ShiftHandler) GetRollingShiftRulesHandler(c *gin.Context) {
+	companyIDStr := middleware.GetCompanyProfileID(c)
+	companyProfileID, err := uuid.Parse(companyIDStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid company ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	resp, err := h.ShiftService.GetRollingShiftRules(c.Request.Context(), companyProfileID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, dto.Error{
+			Message: "failed to fetch rolling shift rules",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, resp)
+}
+
+// CreateRollingShiftRuleHandler godoc
+// @ID CreateRollingShiftRuleHandler
+// @Security BearerToken
 // @Tags Shift-Management
+// @Summary Create a new rolling shift rule
+// @Description Create a rolling shift rule with patterns and optional department assignment
 // @Accept json
 // @Produce json
-// @Param shift_id path string true "Shift ID"
-// @Param payload body dto.RemoveEmployeesFromShiftRequest true "Employee IDs to remove"
-// @Success 200 {object} dto.Success "Employees removed successfully"
-// @Failure 400 {object} dto.Error "Invalid request payload or parameters"
-// @Failure 401 {object} dto.Error "Unauthorized"
-// @Failure 500 {object} dto.Error "Internal server error"
-// @Router /api/shift/{shift_id}/remove-employees [post]
-func (h *ShiftHandler) RemoveEmployeesFromShiftHandler(c *gin.Context) {
-    var req dto.RemoveEmployeesFromShiftRequest
-    ctx := c.Request.Context()
+// @Param payload body dto.RollingShiftRuleRequest true "Rolling Shift Rule Request"
+// @Success 201 {object} dto.RollingShiftRuleInfo "Created rolling shift rule"
+// @Failure 400 {object} dto.Error "Invalid request payload"
+// @Failure 409 {object} dto.Error "Rolling shift rule already exists"
+// @Failure 500 {object} dto.Error "Failed to create rolling shift rule"
+// @Router /api/shift/rolling-shift-rules/create [post]
+func (h *ShiftHandler) CreateRollingShiftRuleHandler(c *gin.Context) {
+	var req dto.RollingShiftRuleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Panicln("[ERROR] CreateRollingShiftRuleHandler - invalid request payload:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid request payload",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    shiftIDStr := c.Param("shift_id")
-    userIDStr := middleware.GetUserID(c)
-    companyIDStr := middleware.GetCompanyProfileID(c)
-    ipAddress := c.ClientIP()
-    if ipAddress == "" {
-        ipAddress = "unknown"
-    }
+	userIDStr := middleware.GetUserID(c)
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		log.Println("[ERROR] CreateRollingShiftRuleHandler - invalid user ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid user ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    if err := c.ShouldBindJSON(&req); err != nil {
-        c.JSON(http.StatusBadRequest, dto.Error{
-            Message: "invalid request payload",
-            Detail:  err.Error(),
-        })
-        return
-    }
+	companyIDStr := middleware.GetCompanyProfileID(c)
+	companyProfileID, err := uuid.Parse(companyIDStr)
+	if err != nil {
+		log.Println("[ERROR] CreateRollingShiftRuleHandler - invalid company ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid company ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+	ipAddress := c.ClientIP()
+	if ipAddress == "" {
+		ipAddress = "unknown"
+	}
 
-    shiftID, err := uuid.Parse(shiftIDStr)
-    if err != nil {
-        c.JSON(http.StatusBadRequest, dto.Error{
-            Message: "invalid shift ID",
-            Detail:  err.Error(),
-        })
-        return
-    }
+	resp, err := h.ShiftService.CreateRollingShiftRule(userID, companyProfileID, req, ipAddress)
+	if err != nil {
+		if strings.Contains(err.Error(), "already exists") {
+			log.Println("[ERROR] CreateRollingShiftRuleHandler - rolling shift rule already exists:", err)
+			c.JSON(http.StatusConflict, dto.Error{
+				Message: err.Error(),
+			})
+			return
+		}
+		log.Println("[ERROR] CreateRollingShiftRuleHandler - failed to create rolling shift rule:", err)
+		c.JSON(http.StatusInternalServerError, dto.Error{
+			Message: "failed to create rolling shift rule",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    userID, err := uuid.Parse(userIDStr)
-    if err != nil {
-        c.JSON(http.StatusBadRequest, dto.Error{
-            Message: "invalid user ID",
-            Detail:  err.Error(),
-        })
-        return
-    }
+	log.Printf("[INFO] CreateRollingShiftRuleHandler - rolling shift rule created successfully, rule ID: %s, company ID: %s", resp.ID, companyIDStr)
+	c.JSON(http.StatusCreated, resp)
+}
 
-    companyID, err := uuid.Parse(companyIDStr)
-    if err != nil {
-        c.JSON(http.StatusBadRequest, dto.Error{
-            Message: "invalid company ID",
-            Detail:  err.Error(),
-        })
-        return
-    }
+// UpdateRollingShiftRuleHandler godoc
+// @ID UpdateRollingShiftRuleHandler
+// @Security BearerToken
+// @Tags Shift-Management
+// @Summary Update an existing rolling shift rule
+// @Description Update rolling shift rule, patterns, and department assignment
+// @Accept json
+// @Produce json
+// @Param ruleId path string true "Rolling Shift Rule ID"
+// @Param payload body dto.RollingShiftRuleRequest true "Rolling Shift Rule Request"
+// @Success 200 {object} dto.RollingShiftRuleInfo "Updated rolling shift rule"
+// @Failure 400 {object} dto.Error "Invalid request"
+// @Failure 404 {object} dto.Error "Rolling shift rule not found"
+// @Failure 500 {object} dto.Error "Failed to update rolling shift rule"
+// @Router /api/shift/rolling-shift-rules/update/{rule_id} [put]
+func (h *ShiftHandler) UpdateRollingShiftRuleHandler(c *gin.Context) {
+	var req dto.RollingShiftRuleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Println("[ERROR] UpdateRollingShiftRuleHandler - invalid request payload:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid request payload",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    // konversi employee IDs ke UUID
-    var employeeUUIDs []uuid.UUID
-    for _, idStr := range req.EmployeeIDs {
-        id, err := uuid.Parse(idStr)
-        if err != nil {
-            c.JSON(http.StatusBadRequest, dto.Error{
-                Message: "invalid employee ID",
-                Detail:  err.Error(),
-            })
-            return
-        }
-        employeeUUIDs = append(employeeUUIDs, id)
-    }
+	ruleID, err := uuid.Parse(c.Param("rule_id"))
+	if err != nil {
+		log.Println("[ERROR] UpdateRollingShiftRuleHandler - invalid rolling shift rule ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid rolling shift rule ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    // panggil service
-    if err := h.ShiftService.RemoveEmployeesFromShift(ctx, userID, companyID, shiftID, employeeUUIDs, ipAddress); err != nil {
-        c.JSON(http.StatusBadRequest, dto.Error{
-            Message: "failed to remove employees from shift",
-            Detail:  err.Error(),
-        })
-        return
-    }
+	userIDStr := middleware.GetUserID(c)
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		log.Println("[ERROR] UpdateRollingShiftRuleHandler - invalid user ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid user ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    c.JSON(http.StatusOK, dto.Success{
-		Message: "employees removed from shift successfully",
+	companyIDStr := middleware.GetCompanyProfileID(c)
+	companyProfileID, err := uuid.Parse(companyIDStr)
+	if err != nil {
+		log.Println("[ERROR] UpdateRollingShiftRuleHandler - invalid company ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid company ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+	ipAddress := c.ClientIP()
+	if ipAddress == "" {
+		ipAddress = "unknown"
+	}
+
+	resp, err := h.ShiftService.UpdateRollingShiftRule(userID, ruleID, companyProfileID, req, ipAddress)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			log.Println("[ERROR] UpdateRollingShiftRuleHandler - rolling shift rule not found:", err)
+			c.JSON(http.StatusNotFound, dto.Error{
+				Message: err.Error(),
+			})
+			return
+		}
+		log.Println("[ERROR] UpdateRollingShiftRuleHandler - failed to update rolling shift rule:", err)
+		c.JSON(http.StatusInternalServerError, dto.Error{
+			Message: "failed to update rolling shift rule",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	log.Println("[INFO] UpdateRollingShiftRuleHandler - rolling shift rule updated successfully, rule ID:", ruleID)
+	c.JSON(http.StatusOK, resp)
+}
+
+// DeleteRollingShiftRuleHandler godoc
+// @ID DeleteRollingShiftRuleHandler
+// @Security BearerToken
+// @Tags Shift-Management
+// @Summary Delete a rolling shift rule
+// @Description Delete rolling shift rule and its patterns
+// @Param ruleId path string true "Rolling Shift Rule ID"
+// @Produce json
+// @Success 200  {object} dto.Success "Successfully deleted"
+// @Failure 400 {object} dto.Error "Invalid rolling shift rule ID"
+// @Failure 404 {object} dto.Error "Rolling shift rule not found"
+// @Failure 500 {object} dto.Error "Failed to delete rolling shift rule"
+// @Router /api/shift/rolling-shift-rules/delete/{rule_id} [delete]
+func (h *ShiftHandler) DeleteRollingShiftRuleHandler(c *gin.Context) {
+	ruleID, err := uuid.Parse(c.Param("rule_id"))
+	if err != nil {
+		log.Println("[ERROR] DeleteRollingShiftRuleHandler - invalid rolling shift rule ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid rolling shift rule ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	userIDStr := middleware.GetUserID(c)
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		log.Println("[ERROR] DeleteRollingShiftRuleHandler - invalid user ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid user ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	companyIDStr := middleware.GetCompanyProfileID(c)
+	companyProfileID, err := uuid.Parse(companyIDStr)
+	if err != nil {
+		log.Println("[ERROR] DeleteRollingShiftRuleHandler - invalid company ID:", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid company ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
+	ipAddress := c.ClientIP()
+	if ipAddress == "" {
+		ipAddress = "unknown"
+	}
+
+	if err := h.ShiftService.DeleteRollingShiftRule(userID, ruleID, companyProfileID, ipAddress); err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			log.Println("[ERROR] DeleteRollingShiftRuleHandler - rolling shift rule not found:", err)
+			c.JSON(http.StatusNotFound, dto.Error{
+				Message: err.Error(),
+			})
+			return
+		}
+		log.Println("[ERROR] DeleteRollingShiftRuleHandler - failed to delete rolling shift rule:", err)
+		c.JSON(http.StatusInternalServerError, dto.Error{
+			Message: "failed to delete rolling shift rule",
+			Detail:  err.Error(),
+		})
+		return
+	}
+
+	log.Println("[INFO] DeleteRollingShiftRuleHandler - rolling shift rule deleted successfully")
+	c.JSON(http.StatusOK, dto.Success{
+		Message: "shift deleted successfully",
 	})
 }

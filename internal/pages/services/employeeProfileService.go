@@ -385,7 +385,8 @@ func (s *EmployeeProfileService) DataEmployeeProfile(ctx context.Context, userID
 		resp.Shift = dto.ShiftInfo{
 			ID:        employee.Shift.ID.String(),
 			ShiftName: employee.Shift.ShiftName,
-			ShiftTime: fmt.Sprintf("%s - %s", employee.Shift.StartTime, employee.Shift.EndTime),
+			ShiftStartTime: employee.Shift.ShiftStartTime.Format("15:04:05"), 
+			ShiftEndTime: employee.Shift.ShiftEndTime.Format("15:04:05"),
 		}
 	}
 

@@ -23,6 +23,7 @@
 // @tag.name Department-Management
 // @tag.name Job-Vacancy-Management
 // @tag.name Shift-Management
+// @tag.name Attendance-Rule
 // @tag.name Work-Leave-Management
 // @tag.name Employee-Profile
 // @tag.name Company-Profile
@@ -84,9 +85,13 @@ func main() {
 
 		// --- Shift and Employee tables ---
 		&models.Shift{},
+				&models.WorkDay{},
+		&models.ShiftWorkDay{},
 		&models.AttendanceRule{},
+		&models.RollingShiftRule{},
+		&models.RollingShiftPattern{},
 		&models.Employee{},
-		&models.EmployeeShift{},
+		&models.ShiftAssignment{},
 
 		// --- Operational / transactional tables ---
 		&models.WorkPlan{},

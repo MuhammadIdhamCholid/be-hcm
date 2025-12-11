@@ -1,49 +1,39 @@
 package dto
 
-// attendance rule
-type AttendanceRuleRequest struct {
-	OfficeLatitude  *float64 `json:"officeLatitude,omitempty"`
-	OfficeLongitude *float64 `json:"officeLongitude,omitempty"`
-	RadiusMeters    int      `json:"radiusMeters"`
-	AllowedNetworks []string `json:"allowedNetworks,omitempty"`
-	MaxLateMinutes  int      `json:"maxLateMinutes"`
-}
-
-type AttendanceRuleInfo struct {
-	ID              string   `json:"id"`
-	OfficeLatitude  *float64 `json:"officeLatitude"`
-	OfficeLongitude *float64 `json:"officeLongitude"`
-
-	RadiusMeters    int      `json:"radiusMeters"`
-	AllowedNetworks []string `json:"allowedNetworks"`
-	MaxLateMinutes  int      `json:"maxLateMinutes"`
-
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
-}
-
 // shift
 type ShiftRequest struct {
-	AttendanceRuleID string    `json:"attendanceRuleId" validate:"required"`
-	ShiftName        string    `json:"shiftName" binding:"required"`
-	StartTime        string `json:"startTime" binding:"required"` // format "HH:mm"
-	EndTime          string `json:"endTime" binding:"required"`   // format "HH:mm"`
-	IsNightShift     bool      `json:"isNightShift"`
-	DayOfWeek        []int     `json:"dayOfWeek" binding:"required"` 
+	ShiftName      string   `json:"shiftName" validate:"required"`
+	WorkDayIDs     []string `json:"workDayIds" validate:"required,min=1,dive,uuid"`
+	DateStart      string   `json:"dateStart" validate:"required,datetime=2006-01-02"`
+	DateEnd        string   `json:"dateEnd" validate:"required,datetime=2006-01-02"`
+	ShiftStartTime string   `json:"shiftStartTime" validate:"required,datetime=15:04"`
+	ShiftEndTime   string   `json:"shiftEndTime" validate:"required,datetime=15:04"`
+	IsNightShift   bool     `json:"isNightShift"`
+	IsActive       bool     `json:"isActive"`
+}
+
+type WorkDaySimple struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type WorkDayData struct {
+	Count int `json:"count"`
+	Data []WorkDaySimple `json:"data"`
 }
 
 type ShiftInfo struct {
-	ID string `json:"id"`
+	ID               string          `json:"id"`
+	CompanyProfileID string          `json:"companyProfileId"`
+	ShiftName        string          `json:"shiftName"`
+	WorkDays         []WorkDaySimple `json:"workDays"`
+	DateStart        string          `json:"dateStart"`
+	DateEnd          string          `json:"dateEnd"`
+	ShiftStartTime   string          `json:"shiftStartTime"`
+	ShiftEndTime     string          `json:"shiftEndTime"`
 
-	ShiftName    string `json:"shiftName"`
-	ShiftTime    string `json:"shiftTime"` // format "HH:mm - HH:mm"
-	TotalTime 	string `json:"totalTime"`
-	IsNightShift bool   `json:"isNightShift"`
-
-	DayOfWeek []int `json:"dayOfWeek"`
-
-	AttendanceRule AttendanceRuleInfo `json:"attendanceRule"`
-	Assignments    []EmployeeInfo     `json:"assignments,omitempty"`
+	IsNightShift bool `json:"isNightShift"`
+	IsActive     bool `json:"isActive"`
 
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
@@ -52,19 +42,4 @@ type ShiftInfo struct {
 type DataShift struct {
 	Count int         `json:"count"`
 	Data  []ShiftInfo `json:"data"`
-}
-
-// Assign Shift to employee
-type AssignShiftRequest struct {
-	EmployeeIDs []string `json:"employeeIDs" binding:"required,min=1"`
-	ShiftID     string   `json:"shiftId" binding:"required"`
-}
-
-type RemoveEmployeesFromShiftRequest struct {
-	EmployeeIDs []string `json:"employeeIDs" binding:"required,min=1"`
-}
-
-type EmployeeInfo struct {
-	Picture  string `json:"picture"`
-	FullName string `json:"fullName"`
 }

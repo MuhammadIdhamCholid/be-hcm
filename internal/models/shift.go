@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"gorm.io/datatypes"
 )
 
 type Shift struct {
@@ -12,34 +11,46 @@ type Shift struct {
 	CompanyProfileID uuid.UUID       `gorm:"type:uuid;not null;index" json:"companyProfileId"`
 	CompanyProfile   *CompanyProfile `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"companyProfile,omitempty"`
 
-	ShiftName    string    `gorm:"type:varchar(255);not null" json:"shiftName"`
-	StartTime    string    `gorm:"type:varchar(10);not null" json:"startTime"`
-	EndTime      string    `gorm:"type:varchar(10);not null" json:"endTime"`
-	IsNightShift bool      `gorm:"default:false" json:"isNightShift"`
+	ShiftName string `gorm:"type:varchar(255);not null" json:"shiftName"`
 
-	DayOfWeek datatypes.JSON `gorm:"type:json" json:"dayOfWeek"` 
+	// removed WorkDayID/WorkDay single relation
+	// many-to-many relation:
+	WorkDays []WorkDay `gorm:"many2many:shift_work_days"`
+	
+	// masa berlaku shift
+	DateStart time.Time `gorm:"not null" json:"dateStart"`
+	DateEnd   time.Time `gorm:"not null" json:"dateEnd"`
 
-	AttendanceRuleID uuid.UUID       `gorm:"type:uuid;index" json:"attendanceRuleId"`
-	AttendanceRule   *AttendanceRule `gorm:"foreignKey:AttendanceRuleID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL" json:"attendanceRule,omitempty"`
-	CreatedAt        time.Time       `json:"createdAt"`
-	UpdatedAt        time.Time       `json:"updatedAt"`
+	// waktu mulai shift
+	ShiftStartTime time.Time `gorm:"not null" json:"shiftStartTime"`
+	ShiftEndTime   time.Time `gorm:"not null" json:"shiftEndTime"`
 
-	EmployeeShifts []EmployeeShift `gorm:"foreignKey:ShiftID" json:"employeeShifts,omitempty"`
+	IsNightShift bool `gorm:"default:false" json:"isNightShift"`
+	IsActive     bool `gorm:"default:true" json:"isActive"`
+
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	ShiftAssignments []ShiftAssignment `gorm:"foreignKey:ShiftID" json:"shiftAssignments,omitempty"`
 }
 
-type AttendanceRule struct {
+type WorkDay struct {
 	ID               uuid.UUID       `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
 	CompanyProfileID uuid.UUID       `gorm:"type:uuid;not null;index" json:"companyProfileId"`
 	CompanyProfile   *CompanyProfile `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"companyProfile,omitempty"`
 
-	OfficeLatitude  *float64       `json:"officeLatitude"`
-	OfficeLongitude *float64       `json:"officeLongitude"`
-	RadiusMeters    int            `gorm:"default:100" json:"radiusMeters"`
-	AllowedNetworks datatypes.JSON `gorm:"type:json" json:"allowedNetworks"` // ["192.168.1.0/24", "203.0.113.25"]
-	MaxLateMinutes  int            `gorm:"default:30" json:"maxLateMinutes"`
-
-	Shifts []Shift `gorm:"foreignKey:AttendanceRuleID" json:"shifts,omitempty"`
+	// Example: "Senin", "Selasa", "Rabu" ...
+	Name string `gorm:"type:varchar(100);not null" json:"name"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+
+	// reverse relation (optional)
+	Shifts []Shift `gorm:"many2many:shift_work_days" json:"-"`
+}
+
+type ShiftWorkDay struct {
+	ID        uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
+	ShiftID   uuid.UUID `gorm:"type:uuid;not null;index"`
+	WorkDayID uuid.UUID `gorm:"type:uuid;not null;index"`
 }

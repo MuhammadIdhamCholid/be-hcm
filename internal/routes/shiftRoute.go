@@ -20,16 +20,15 @@ func ShiftRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) {
 		middleware.CheckProfileMiddleware(db),
 	)
 	{
-		// shift
 		shift.GET(
-			"/data",
-			shiftHandler.DataShiftHandler,
+			"/work-days",
+			shiftHandler.GetWorkDaysHandler,
 			WithPermission("shift-management", "read"),
 			middleware.CasbinMiddleware(enforcer),
 		)
 		shift.GET(
-			"/detail/:shift_id",
-			shiftHandler.DetailShiftHandler,
+			"/data",
+			shiftHandler.DataShiftHandler,
 			WithPermission("shift-management", "read"),
 			middleware.CasbinMiddleware(enforcer),
 		)
@@ -39,62 +38,37 @@ func ShiftRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB) {
 			WithPermission("shift-management", "create"),
 			middleware.CasbinMiddleware(enforcer),
 		)
-		// shift.PUT(
-		// 	"/update/:shift_id",
-		// 	shiftHandler.UpdateShiftHandler,
-		// 	WithPermission("shift-management", "update"),
-		// 	middleware.CasbinMiddleware(enforcer),
-		// )
 		shift.DELETE(
-			"delete/:shift_id",
+			"/delete/:shift_id",
 			shiftHandler.DeleteShiftHandler,
 			WithPermission("shift-management", "delete"),
 			middleware.CasbinMiddleware(enforcer),
 		)
 
-		// attendance rule
-		shift.GET(
-			"/attendance-rule/data",
-			shiftHandler.GetAttendanceRuleHandler,
+
+		// rolling shift rule
+		shift.POST(
+			"/rolling-shift-rules/data",
+			shiftHandler.GetRollingShiftRulesHandler,
 			WithPermission("shift-management", "read"),
 			middleware.CasbinMiddleware(enforcer),
 		)
 		shift.POST(
-			"/attendance-rule/create",
-			shiftHandler.CreateAttendanceRuleHandler,
+			"/rolling-shift-rules/create",
+			shiftHandler.CreateRollingShiftRuleHandler,
 			WithPermission("shift-management", "create"),
 			middleware.CasbinMiddleware(enforcer),
 		)
 		shift.PUT(
-			"/attendance-rule/update/:attendance_rule_id",
-			shiftHandler.UpdateAttendanceRuleHandler,
+			"/rolling-shift-rules/update/:rule_id",
+			shiftHandler.UpdateRollingShiftRuleHandler,
 			WithPermission("shift-management", "update"),
 			middleware.CasbinMiddleware(enforcer),
 		)
 		shift.DELETE(
-			"/attendance-rule/delete/:attendance_rule_id",
-			shiftHandler.DeleteAttendanceRuleHandler,
+			"/rolling-shift-rules/delete/:rule_id",
+			shiftHandler.DeleteRollingShiftRuleHandler,
 			WithPermission("shift-management", "delete"),
-			middleware.CasbinMiddleware(enforcer),
-		)
-
-		// Assign shift
-		shift.POST(
-			"/assign-shift",
-			shiftHandler.AssignShiftToEmployeesHandler,
-			WithPermission("shift-management", "create"),
-			middleware.CasbinMiddleware(enforcer),
-		)
-		shift.POST(
-			"/switch-shift",
-			shiftHandler.SwitchEmployeeShiftHandler,
-			WithPermission("shift-management", "create"),
-			middleware.CasbinMiddleware(enforcer),
-		)
-		shift.POST(
-			"/:shift_id/remove-employees",
-			shiftHandler.RemoveEmployeesFromShiftHandler,
-			WithPermission("shift-management", "delete"), // akses untuk update shift
 			middleware.CasbinMiddleware(enforcer),
 		)
 	}

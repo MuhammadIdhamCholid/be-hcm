@@ -89,10 +89,14 @@ func ConnectPostgres() {
 		&models.Applicant{},
 
 		// --- Shift and Employee tables ---
+		&models.WorkDay{},
 		&models.Shift{},
+		&models.ShiftWorkDay{},
 		&models.AttendanceRule{},
+		&models.RollingShiftRule{},
+		&models.RollingShiftPattern{},
 		&models.Employee{},
-		&models.EmployeeShift{},
+		&models.ShiftAssignment{},
 
 		// --- Operational / transactional tables ---
 		&models.WorkPlan{},
@@ -140,9 +144,13 @@ func DropAllTables(db *gorm.DB) error {
 		"job_vacancies",
 		"applicants",
 		"shifts",
+		"work_days",
+		"shift_work_days",
 		"attendance_rules",
+		"rolling_shift_rules",
+		"rolling_shift_patterns",
 		"employees",
-		"employee_shifts",
+		"shift_assignments",
 		"work_plans",
 		"work_tasks",
 		"leave_balances",

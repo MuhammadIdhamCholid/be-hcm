@@ -4,14 +4,12 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: hcmosi-backend
-    # env_file default bisa di-override di override file
     env_file:
       - .env
     restart: unless-stopped
     
     networks:
       - hcmosi-net
-    # port mapping akan di-override di override file
     ports:
       - "${APP_PORT}:9090"
     healthcheck:
@@ -20,10 +18,11 @@ services:
       timeout: 10s
       retries: 5
     volumes:
-      - ./config:/app/config            # mount config
+      - ./config:/app/config
       - ./serviceAccountKey.json:/app/serviceAccountKey.json:ro
       - ./firebase.json:/app/firebase.json:ro
 
 networks:
   hcmosi-net:
     external: true
+

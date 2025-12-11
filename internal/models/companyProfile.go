@@ -6,8 +6,10 @@ import (
 	"github.com/google/uuid"
 )
 
+// CompanyProfile
 type CompanyProfile struct {
 	ID uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+
 	// Basic information
 	IDCompany     *string `gorm:"type:varchar(255);uniqueIndex" json:"idCompany"`
 	Name          string  `gorm:"type:varchar(255);not null" json:"name"`
@@ -41,6 +43,7 @@ type CompanyProfile struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
+	// Relations
 	Users                 []User                  `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"users,omitempty"`
 	Employees             []Employee              `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"employees,omitempty"`
 	Roles                 []Role                  `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"roles,omitempty"`
@@ -51,4 +54,7 @@ type CompanyProfile struct {
 	Attendances           []Attendance            `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"attendances,omitempty"`
 	WorkLeaves            []WorkLeave             `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"workLeaves,omitempty"`
 	CompanyPackageHistory []CompanyPackageHistory `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"companyPackageHistory,omitempty"`
+
+	// One-to-one: Company has single AttendanceRule
+	AttendanceRule *AttendanceRule `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"attendanceRule,omitempty"`
 }

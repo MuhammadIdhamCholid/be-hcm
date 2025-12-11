@@ -33,7 +33,6 @@ type EmployeeManagementServiceInterface interface {
 	GenerateEmployeeTemplate(userID, companyProfileID uuid.UUID, ipAddress string) (*bytes.Buffer, error)
 	ImportEmployees(userID, companyProfileID uuid.UUID, ipAddress string, file multipart.File) ([]dto.EmployeePayload, error)
 	ExportEmployees(ctx context.Context, companyProfileID uuid.UUID) (*bytes.Buffer, error)
-	SearchEmployees(userID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error)
 }
 
 type EmployeeManagementService struct {
@@ -41,10 +40,7 @@ type EmployeeManagementService struct {
 	Enforcer *casbin.Enforcer
 }
 
-func NewEmployeeManagementService(
-	db *gorm.DB,
-	enforcer *casbin.Enforcer,
-) EmployeeManagementServiceInterface {
+func NewEmployeeManagementService(db *gorm.DB, enforcer *casbin.Enforcer) EmployeeManagementServiceInterface {
 	return &EmployeeManagementService{
 		DB:       db,
 		Enforcer: enforcer,
@@ -219,9 +215,6 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 			return fmt.Errorf("associated user not found for employee")
 		}
 
-		// ============================================
-		// =========== UPDATE EMAIL USER ================
-		// ============================================
 		if req.Email != "" && req.Email != employee.User.Email {
 
 			var existingUser models.User
@@ -239,7 +232,6 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 			employee.User.Email = req.Email
 		}
 
-		// === Update verified ===
 		if req.IsVerified != nil {
 			if err := tx.Model(&employee.User).
 				Update("is_verified", *req.IsVerified).Error; err != nil {
@@ -248,9 +240,6 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 			employee.User.IsVerified = *req.IsVerified
 		}
 
-		// ============================================
-		// =========== UPDATE DEPARTMENT ===============
-		// ============================================
 		var department *models.Department
 		if req.DepartmentID != "" {
 			deptID, err := uuid.Parse(req.DepartmentID)
@@ -269,9 +258,6 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 			department = employee.Department
 		}
 
-		// ============================================
-		// =============== UPDATE ROLE =================
-		// ============================================
 		var role *models.Role
 		if req.RoleID != "" {
 			roleID, err := uuid.Parse(req.RoleID)
@@ -290,9 +276,6 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 			role = employee.Role
 		}
 
-		// ============================================
-		// ========== UPDATE FIELD LAINNYA =============
-		// ============================================
 		if req.IDCardNumber != nil {
 			employee.IDCardNumber = req.IDCardNumber
 		}
@@ -319,7 +302,6 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 			return fmt.Errorf("failed to update employee: %w", err)
 		}
 
-		// === Ambil company untuk payload ===
 		var company models.CompanyProfile
 		if err := tx.Where("id = ?", companyProfileID).First(&company).Error; err != nil {
 			return fmt.Errorf("failed to load company profile")
@@ -328,21 +310,17 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 		// === Shift Data ===
 		var shiftInfo *dto.ShiftInfo
 		if employee.ShiftID != nil && employee.Shift != nil {
-			var dayOfWeek []int
-			if employee.Shift.DayOfWeek != nil {
-				_ = json.Unmarshal(employee.Shift.DayOfWeek, &dayOfWeek)
-			}
 
 			shiftInfo = &dto.ShiftInfo{
-				ID:           employee.Shift.ID.String(),
-				ShiftName:    employee.Shift.ShiftName,
-				ShiftTime:    fmt.Sprintf("%s - %s", employee.Shift.StartTime, employee.Shift.EndTime),
-				IsNightShift: employee.Shift.IsNightShift,
-				DayOfWeek:    dayOfWeek,
+				ID:             employee.ID.String(),
+				ShiftName:      employee.Shift.ShiftName,
+				DateStart:      employee.Shift.DateStart.Format("2006-01-02"),
+				DateEnd:        employee.Shift.DateEnd.Format("2006-01-02"),
+				ShiftStartTime: employee.Shift.ShiftStartTime.Format("15:04"),
+				ShiftEndTime:   employee.Shift.ShiftEndTime.Format("15:04"),
 			}
 		}
 
-		// === Format Joined Date ===
 		joined := ""
 		if employee.JoinedDate != nil {
 			joined = helpers.DateFormat(*employee.JoinedDate)
@@ -387,64 +365,50 @@ func (s *EmployeeManagementService) UpdateEmployee(userID, employeeID, companyPr
 }
 
 func (s *EmployeeManagementService) DeleteEmployee(userID, employeeID, companyProfileID uuid.UUID, ipAddress string) error {
-    ctx := context.Background()
+	ctx := context.Background()
 
-    return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.Transaction(func(tx *gorm.DB) error {
 
-        // ============================
-        // Ambil employee + User
-        // ============================
-        var employee models.Employee
-        if err := tx.WithContext(ctx).
-            Preload("User").
-            First(&employee, "id = ? AND company_profile_id = ?", employeeID, companyProfileID).Error; err != nil {
+		var employee models.Employee
+		if err := tx.WithContext(ctx).
+			Preload("User").
+			First(&employee, "id = ? AND company_profile_id = ?", employeeID, companyProfileID).Error; err != nil {
 
-            if errors.Is(err, gorm.ErrRecordNotFound) {
-                return fmt.Errorf("employee not found")
-            }
-            return fmt.Errorf("failed to fetch employee: %w", err)
-        }
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return fmt.Errorf("employee not found")
+			}
+			return fmt.Errorf("failed to fetch employee: %w", err)
+		}
 
-        // Simpan ID user
-        var associatedUserID uuid.UUID
-        if employee.User != nil {
-            associatedUserID = employee.User.ID
-        }
+		var associatedUserID uuid.UUID
+		if employee.User != nil {
+			associatedUserID = employee.User.ID
+		}
 
-        // ============================
-        // Hapus employee
-        // ============================
-        if err := tx.Delete(&employee).Error; err != nil {
-            return fmt.Errorf("failed to delete employee: %w", err)
-        }
+		if err := tx.Delete(&employee).Error; err != nil {
+			return fmt.Errorf("failed to delete employee: %w", err)
+		}
 
-        // ============================
-        // Jika user masih dipakai employee lain, jangan dihapus
-        // ============================
-        if associatedUserID != uuid.Nil {
-            var count int64
-            tx.Model(&models.Employee{}).
-                Where("user_id = ?", associatedUserID).
-                Count(&count)
+		if associatedUserID != uuid.Nil {
+			var count int64
+			tx.Model(&models.Employee{}).
+				Where("user_id = ?", associatedUserID).
+				Count(&count)
 
-            if count == 0 {
-                // tidak dipakai employee lain → hapus user
-                if err := tx.Delete(&models.User{}, "id = ?", associatedUserID).Error; err != nil {
-                    return fmt.Errorf("failed to delete associated user: %w", err)
-                }
-            }
-        }
+			if count == 0 {
+				if err := tx.Delete(&models.User{}, "id = ?", associatedUserID).Error; err != nil {
+					return fmt.Errorf("failed to delete associated user: %w", err)
+				}
+			}
+		}
 
-        // ============================
-        // Log action
-        // ============================
-        action := fmt.Sprintf("Menghapus pegawai '%s'", employee.FullName)
-        if err := utils.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
-            return fmt.Errorf("failed to log action: %w", err)
-        }
+		action := fmt.Sprintf("Menghapus pegawai '%s'", employee.FullName)
+		if err := utils.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
+			return fmt.Errorf("failed to log action: %w", err)
+		}
 
-        return nil
-    })
+		return nil
+	})
 }
 
 // func (s *EmployeeManagementService) DeleteEmployee(ctx context.Context, userID uuid.UUID, companyProfileID uuid.UUID, employeeID uuid.UUID, ipAddress string) error {
@@ -496,15 +460,12 @@ func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, co
 
 	var employees []models.Employee
 
-	// ==============================
-	// Ambil data employee lengkap
-	// ==============================
 	err := s.DB.WithContext(ctx).
 		Preload("User").
 		Preload("Department").
 		Preload("Role").
 		Preload("CompanyProfile").
-		Preload("EmployeeShifts.Shift").
+		Preload("ShiftAssignments.Shift").
 		Where("company_profile_id = ?", companyProfileID).
 		Find(&employees).Error
 
@@ -512,36 +473,28 @@ func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, co
 		return nil, fmt.Errorf("failed to get employees: %w", err)
 	}
 
-	// ==============================
-	// Build Response
-	// ==============================
 	responses := make([]dto.EmployeePayload, 0, len(employees))
 
 	for _, emp := range employees {
 
-		// ---------- Shift Info ----------
 		var shiftData *dto.ShiftInfo
 
-		for _, empShift := range emp.EmployeeShifts {
+		for _, empShift := range emp.ShiftAssignments {
 			if empShift.IsActive && empShift.Shift != nil {
 				shift := empShift.Shift
 
-				var dayOfWeek []int
-				if shift.DayOfWeek != nil {
-					_ = json.Unmarshal(shift.DayOfWeek, &dayOfWeek)
-				}
-
 				shiftData = &dto.ShiftInfo{
-					ID:        shift.ID.String(),
-					ShiftName: shift.ShiftName,
-					ShiftTime: fmt.Sprintf("%s - %s", shift.StartTime, shift.EndTime),
-					DayOfWeek: dayOfWeek,
+					ID:             shift.ID.String(),
+					ShiftName:      shift.ShiftName,
+					DateStart:      shift.DateStart.Format("2006-01-02"),
+					DateEnd:        shift.DateEnd.Format("2006-01-02"),
+					ShiftStartTime: shift.ShiftStartTime.Format("15:04"),
+					ShiftEndTime:   shift.ShiftEndTime.Format("15:04"),
 				}
 				break
 			}
 		}
 
-		// ---------- Basic Fields ----------
 		deptName := ""
 		if emp.Department != nil {
 			deptName = emp.Department.Name
@@ -580,7 +533,6 @@ func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, co
 			joinedDate = helpers.DateFormat(*emp.JoinedDate)
 		}
 
-		// ---------- Build Payload ----------
 		payload := dto.EmployeePayload{
 			ID:               emp.ID.String(),
 			CompanyName:      companyName,
@@ -601,30 +553,21 @@ func (s *EmployeeManagementService) DataEmployee(ctx context.Context, userID, co
 		responses = append(responses, payload)
 	}
 
-	// ==============================
-	// Return Final Response
-	// ==============================
 	return &dto.DataEmployee{
 		Count: len(responses),
 		Data:  responses,
 	}, nil
 }
 
-func (s *EmployeeManagementService) DetailEmployee(
-	ctx context.Context,
-	employeeID, companyProfileID uuid.UUID,
-) (*dto.EmployeeDetailResponse, error) {
+func (s *EmployeeManagementService) DetailEmployee(ctx context.Context, employeeID, companyProfileID uuid.UUID) (*dto.EmployeeDetailResponse, error) {
 
-	// ============================
-	// Ambil Employee + Semua Relasi
-	// ============================
 	var emp models.Employee
 	err := s.DB.WithContext(ctx).
 		Preload("User").
 		Preload("Department").
 		Preload("Role").
 		Preload("CompanyProfile").
-		Preload("EmployeeShifts.Shift").
+		Preload("ShiftAssignments.Shift").
 		First(&emp, "id = ? AND company_profile_id = ?", employeeID, companyProfileID).Error
 
 	if err != nil {
@@ -634,30 +577,22 @@ func (s *EmployeeManagementService) DetailEmployee(
 		return nil, fmt.Errorf("failed to get employee detail: %w", err)
 	}
 
-	// ===========================================
-	// Shift Aktif
-	// ===========================================
 	var shiftData dto.ShiftInfo
-	for _, empShift := range emp.EmployeeShifts {
+	for _, empShift := range emp.ShiftAssignments {
 		if empShift.IsActive && empShift.Shift != nil {
-			var dayOfWeek []int
-			if empShift.Shift.DayOfWeek != nil {
-				_ = json.Unmarshal(empShift.Shift.DayOfWeek, &dayOfWeek)
-			}
 
 			shiftData = dto.ShiftInfo{
-				ID:        empShift.Shift.ID.String(),
-				ShiftName: empShift.Shift.ShiftName,
-				ShiftTime: fmt.Sprintf("%s - %s", empShift.Shift.StartTime, empShift.Shift.EndTime),
-				DayOfWeek: dayOfWeek,
+				ID:             empShift.Shift.ID.String(),
+				ShiftName:      empShift.Shift.ShiftName,
+				DateStart:      empShift.Shift.DateStart.Format("2006-01-02"),
+				DateEnd:        empShift.Shift.DateEnd.Format("2006-01-02"),
+				ShiftStartTime: empShift.Shift.ShiftStartTime.Format("15:04"),
+				ShiftEndTime:   empShift.Shift.ShiftEndTime.Format("15:04"),
 			}
 			break
 		}
 	}
 
-	// ===========================================
-	// Department
-	// ===========================================
 	var dept dto.DepartmentPayload
 	if emp.Department != nil {
 		dept = dto.DepartmentPayload{
@@ -666,9 +601,6 @@ func (s *EmployeeManagementService) DetailEmployee(
 		}
 	}
 
-	// ===========================================
-	// Role
-	// ===========================================
 	var role dto.RolePermissionPayload
 	if emp.Role != nil {
 		role = dto.RolePermissionPayload{
@@ -677,9 +609,6 @@ func (s *EmployeeManagementService) DetailEmployee(
 		}
 	}
 
-	// ===========================================
-	// Certification & Children (JSON)
-	// ===========================================
 	var certs []dto.Certification
 	if emp.Certification != nil {
 		_ = json.Unmarshal([]byte(*emp.Certification), &certs)
@@ -690,9 +619,6 @@ func (s *EmployeeManagementService) DetailEmployee(
 		_ = json.Unmarshal([]byte(*emp.Children), &children)
 	}
 
-	// ===========================================
-	// Format tanggal
-	// ===========================================
 	birthDate := ""
 	if emp.BirthDate != nil {
 		birthDate = helpers.DateFormat(*emp.BirthDate)
@@ -710,9 +636,6 @@ func (s *EmployeeManagementService) DetailEmployee(
 		lastMedicalCheck = helpers.DateFormat(*emp.LastMedicalCheck)
 	}
 
-	// ===========================================
-	// Response Final
-	// ===========================================
 	resp := dto.EmployeeDetailResponse{
 		ID: emp.ID.String(),
 
@@ -776,7 +699,6 @@ func (s *EmployeeManagementService) DetailEmployee(
 
 	return &resp, nil
 }
-
 
 func (s *EmployeeManagementService) GenerateEmployeeTemplate(userID, companyProfileID uuid.UUID, ipAddress string) (*bytes.Buffer, error) {
 	f := excelize.NewFile()
@@ -1209,7 +1131,7 @@ func (s *EmployeeManagementService) ExportEmployees(ctx context.Context, company
 		Preload("User").
 		Preload("Department").
 		Preload("Role").
-		Preload("EmployeeShifts.Shift").
+		Preload("ShiftAssignments.Shift").
 		Preload("CompanyProfile").
 		Where("company_profile_id = ?", companyProfileID).
 		Find(&employees).Error
@@ -1239,8 +1161,8 @@ func (s *EmployeeManagementService) ExportEmployees(ctx context.Context, company
 			roleName = emp.Role.Name
 		}
 
-		if len(emp.EmployeeShifts) > 0 && emp.EmployeeShifts[0].Shift != nil {
-			shiftName = emp.EmployeeShifts[0].Shift.ShiftName
+		if len(emp.ShiftAssignments) > 0 && emp.ShiftAssignments[0].Shift != nil {
+			shiftName = emp.ShiftAssignments[0].Shift.ShiftName
 		}
 
 		// ===========================================
@@ -1505,134 +1427,121 @@ func (s *EmployeeManagementService) ExportEmployees(ctx context.Context, company
 // 	return buf, nil
 // }
 
-func (s *EmployeeManagementService) SearchEmployees(userID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error) {
+// func (s *EmployeeManagementService) SearchEmployees(userID, companyProfileID uuid.UUID, searchQuery string) (*dto.DataEmployee, error) {
 
-	var employees []models.Employee
+// 	var employees []models.Employee
 
-	query := s.DB.
-		Model(&models.Employee{}).
-		Joins("LEFT JOIN users ON users.id = employees.user_id").
-		Joins("LEFT JOIN departments ON departments.id = employees.department_id").
-		Joins("LEFT JOIN roles ON roles.id = employees.role_id").
-		Preload("User").
-		Preload("Department").
-		Preload("Role").
-		Preload("EmployeeShifts.Shift").
-		Where("employees.company_profile_id = ?", companyProfileID)
+// 	query := s.DB.
+// 		Model(&models.Employee{}).
+// 		Joins("LEFT JOIN users ON users.id = employees.user_id").
+// 		Joins("LEFT JOIN departments ON departments.id = employees.department_id").
+// 		Joins("LEFT JOIN roles ON roles.id = employees.role_id").
+// 		Preload("User").
+// 		Preload("Department").
+// 		Preload("Role").
+// 		Preload("EmployeeShifts.Shift").
+// 		Where("employees.company_profile_id = ?", companyProfileID)
 
-	if strings.TrimSpace(searchQuery) != "" {
-		p := "%" + strings.ToLower(strings.TrimSpace(searchQuery)) + "%"
+// 	if strings.TrimSpace(searchQuery) != "" {
+// 		p := "%" + strings.ToLower(strings.TrimSpace(searchQuery)) + "%"
 
-		query = query.Where(`
-            LOWER(employees.full_name) LIKE ? OR
-            LOWER(users.email) LIKE ? OR
-            LOWER(departments.name) LIKE ? OR
-            LOWER(roles.name) LIKE ? OR
-            LOWER(employees.status) LIKE ? OR
-            LOWER(employees.employment_status) LIKE ? OR
-            LOWER(COALESCE(employees.phone_number, '')) LIKE ?
-        `, p, p, p, p, p, p, p)
-	}
+// 		query = query.Where(`
+//             LOWER(employees.full_name) LIKE ? OR
+//             LOWER(users.email) LIKE ? OR
+//             LOWER(departments.name) LIKE ? OR
+//             LOWER(roles.name) LIKE ? OR
+//             LOWER(employees.status) LIKE ? OR
+//             LOWER(employees.employment_status) LIKE ? OR
+//             LOWER(COALESCE(employees.phone_number, '')) LIKE ?
+//         `, p, p, p, p, p, p, p)
+// 	}
 
-	if err := query.Find(&employees).Error; err != nil {
-		return nil, fmt.Errorf("failed to search employees: %w", err)
-	}
+// 	if err := query.Find(&employees).Error; err != nil {
+// 		return nil, fmt.Errorf("failed to search employees: %w", err)
+// 	}
 
-	var payloads []dto.EmployeePayload
+// 	var payloads []dto.EmployeePayload
 
-	for _, emp := range employees {
+// 	for _, emp := range employees {
 
-		// ===== USER =====
-		email := ""
-		isVerified := false
-		if emp.User != nil {
-			email = emp.User.Email
-			isVerified = emp.User.IsVerified
-		}
+// 		email := ""
+// 		isVerified := false
+// 		if emp.User != nil {
+// 			email = emp.User.Email
+// 			isVerified = emp.User.IsVerified
+// 		}
 
-		// ===== DEPARTMENT =====
-		deptName := ""
-		if emp.Department != nil {
-			deptName = emp.Department.Name
-		}
+// 		deptName := ""
+// 		if emp.Department != nil {
+// 			deptName = emp.Department.Name
+// 		}
 
-		// ===== ROLE =====
-		roleName := ""
-		if emp.Role != nil {
-			roleName = emp.Role.Name
-		}
+// 		roleName := ""
+// 		if emp.Role != nil {
+// 			roleName = emp.Role.Name
+// 		}
 
-		// ===== JOINED DATE =====
-		joinedDate := ""
-		if emp.JoinedDate != nil {
-			joinedDate = emp.JoinedDate.Format("2006-01-02")
-		}
+// 		joinedDate := ""
+// 		if emp.JoinedDate != nil {
+// 			joinedDate = emp.JoinedDate.Format("2006-01-02")
+// 		}
 
-		// ===== PHONE =====
-		phone := helpers.DerefString(emp.PhoneNumber)
+// 		phone := helpers.DerefString(emp.PhoneNumber)
 
-		// ===== PICTURE =====
-		picture := helpers.DerefString(emp.Picture)
+// 		picture := helpers.DerefString(emp.Picture)
 
-		// ===== SHIFT =====
-		var shiftDTO *dto.ShiftInfo
+// 		var shiftDTO *dto.ShiftInfo
 
-		if len(emp.EmployeeShifts) > 0 {
-			var chosen *models.EmployeeShift
+// 		if len(emp.ShiftAssignments) > 0 {
+// 			var chosen *models.ShiftAssignment
 
-			for i := range emp.EmployeeShifts {
-				if emp.EmployeeShifts[i].IsActive && emp.EmployeeShifts[i].Shift != nil {
-					chosen = &emp.EmployeeShifts[i]
-					break
-				}
-			}
+// 			for i := range emp.ShiftAssignments {
+// 				if emp.EmployeeShifts[i].IsActive && emp.EmployeeShifts[i].Shift != nil {
+// 					chosen = &emp.EmployeeShifts[i]
+// 					break
+// 				}
+// 			}
 
-			if chosen == nil {
-				for i := range emp.EmployeeShifts {
-					if emp.EmployeeShifts[i].Shift != nil {
-						chosen = &emp.EmployeeShifts[i]
-						break
-					}
-				}
-			}
+// 			if chosen == nil {
+// 				for i := range emp.EmployeeShifts {
+// 					if emp.EmployeeShifts[i].Shift != nil {
+// 						chosen = &emp.EmployeeShifts[i]
+// 						break
+// 					}
+// 				}
+// 			}
 
-			if chosen != nil && chosen.Shift != nil {
+// 			if chosen != nil && chosen.Shift != nil {
 
-				// Decode DayOfWeek JSON
-				var dayOfWeek []int
-				if chosen.Shift.DayOfWeek != nil {
-					_ = json.Unmarshal(chosen.Shift.DayOfWeek, &dayOfWeek)
-				}
+// 				shiftDTO = &dto.ShiftInfo{
+// 					ID:        chosen.Shift.ID.String(),
+// 					ShiftName: chosen.Shift.ShiftName,
+// 					ShiftTime: fmt.Sprintf("%s - %s", chosen.Shift.StartTime, chosen.Shift.EndTime),
+// 					RestTime:  chosen.Shift.RestTime,
+// 				}
+// 			}
+// 		}
 
-				shiftDTO = &dto.ShiftInfo{
-					ID:        chosen.Shift.ID.String(),
-					ShiftName: chosen.Shift.ShiftName,
-					ShiftTime: fmt.Sprintf("%s - %s", chosen.Shift.StartTime, chosen.Shift.EndTime),
-					DayOfWeek: dayOfWeek,
-				}
-			}
-		}
+// 		payloads = append(payloads, dto.EmployeePayload{
+// 			ID:               emp.ID.String(),
+// 			CompanyName:      emp.CompanyProfile.Name,
+// 			Email:            email,
+// 			IsVerified:       isVerified,
+// 			IDCardNumber:     helpers.DerefString(emp.IDCardNumber),
+// 			FullName:         emp.FullName,
+// 			DepartmentName:   deptName,
+// 			RoleName:         roleName,
+// 			EmploymentStatus: emp.EmploymentStatus,
+// 			JoinedDate:       joinedDate,
+// 			Status:           emp.Status,
+// 			PhoneNumber:      phone,
+// 			Picture:          picture,
+// 			Shifts:           shiftDTO,
+// 		})
+// 	}
 
-		payloads = append(payloads, dto.EmployeePayload{
-			ID:               emp.ID.String(),
-			CompanyName:      emp.CompanyProfile.Name,
-			Email:            email,
-			IsVerified:       isVerified,
-			IDCardNumber:     helpers.DerefString(emp.IDCardNumber),
-			FullName:         emp.FullName,
-			DepartmentName:   deptName,
-			RoleName:         roleName,
-			EmploymentStatus: emp.EmploymentStatus,
-			JoinedDate:       joinedDate,
-			Status:           emp.Status,
-			PhoneNumber:      phone,
-			Picture:          picture,
-			Shifts:           shiftDTO,
-		})
-	}
-
-	return &dto.DataEmployee{
-		Count: len(payloads),
-		Data:  payloads,
-	}, nil
-}
+// 	return &dto.DataEmployee{
+// 		Count: len(payloads),
+// 		Data:  payloads,
+// 	}, nil
+// }

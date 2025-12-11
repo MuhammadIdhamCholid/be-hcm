@@ -79,9 +79,9 @@ type Employee struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
-	Attendances    []Attendance    `gorm:"foreignKey:EmployeeID" json:"attendances,omitempty"`
-	EmployeeShifts []EmployeeShift `gorm:"foreignKey:EmployeeID" json:"employeeShifts,omitempty"`
-	WorkPlans      []WorkPlan      `gorm:"foreignKey:CreatedByID" json:"workPlans,omitempty"`
-	LeaveBalances  []LeaveBalance  `gorm:"foreignKey:EmployeeID" json:"leaveBalances,omitempty"`
-	WorkLeaves     []WorkLeave     `gorm:"foreignKey:EmployeeID" json:"workLeaves,omitempty"`
+	Attendances      []Attendance      `gorm:"foreignKey:EmployeeID" json:"attendances,omitempty"`
+	ShiftAssignments []ShiftAssignment `gorm:"foreignKey:EmployeeID" json:"shiftAssignments,omitempty"`
+	WorkPlans        []WorkPlan        `gorm:"foreignKey:CreatedByID" json:"workPlans,omitempty"`
+	LeaveBalances    []LeaveBalance    `gorm:"foreignKey:EmployeeID" json:"leaveBalances,omitempty"`
+	WorkLeaves       []WorkLeave       `gorm:"foreignKey:EmployeeID" json:"workLeaves,omitempty"`
 }

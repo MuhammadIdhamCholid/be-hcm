@@ -81,8 +81,6 @@ func (h *AuthHandler) OAuthLoginHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-
-
 // LoginManualHandler godoc
 // @ID LoginManualHandler
 // @Summary Manual Login
