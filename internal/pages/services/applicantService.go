@@ -16,9 +16,7 @@ import (
 )
 
 type ApplicantServiceInterface interface {
-	LogApplicantAction(tx *gorm.DB, applicantID uuid.UUID, action, ipAddress string) error
 	CreateApplicant(req *dto.ApplicantRequest, jobVacancyID, companyID uuid.UUID, ipAddress string) (*dto.ApplicantPayload, error)
-
 	DataJobVacancy(ctx context.Context, limit int) (*dto.DataJobVacancy, error)
 	DetailJobVacancy(ctx context.Context, jobVacancyID uuid.UUID) (*dto.JobVacancyInfo, error)
 }
@@ -33,46 +31,10 @@ func NewApplicantService(db *gorm.DB) ApplicantServiceInterface {
 	}
 }
 
-func (s *ApplicantService) LogApplicantAction(tx *gorm.DB, applicantID uuid.UUID, action, ipAddress string) error {
-	var applicant models.Applicant
-	if err := tx.Preload("JobVacancy").Preload("CompanyProfile").First(&applicant, "id = ?", applicantID).Error; err != nil {
-		return fmt.Errorf("applicant not found: %w", err)
-	}
-
-	jobName := "unknown job"
-	if applicant.JobVacancy != nil {
-		jobName = applicant.JobVacancy.Position
-	}
-
-	companyName := "unknown company"
-	if applicant.CompanyProfile != nil {
-		companyName = applicant.CompanyProfile.Name
-	}
-
-	logEntry := models.LogAction{
-		ID:               uuid.New(),
-		UserID:           nil,
-		CompanyProfileID: &applicant.CompanyProfileID,
-		Action:           fmt.Sprintf("%s by applicant %s for job %s at company %s", action, applicant.FullName, jobName, companyName),
-		IPAddress:        ipAddress,
-		DateTime:         time.Now(),
-	}
-
-	if err := tx.Create(&logEntry).Error; err != nil {
-		return fmt.Errorf("failed to create applicant log entry: %w", err)
-	}
-
-	return nil
-}
-
 func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.DataJobVacancy, error) {
 	now := time.Now()
 
 	var jobs []models.JobVacancy
-
-	// FETCH DATA dgn aturan:
-	// 1. published_date <= now
-	// 2. closed_date IS NULL atau closed_date > now
 	if err := s.DB.
 		Preload("CompanyProfile").
 		Where("published_date <= ?", now).
@@ -83,7 +45,6 @@ func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.
 		return nil, fmt.Errorf("failed to fetch job vacancies for landing page: %w", err)
 	}
 
-	// COUNT dgn filter yg sama
 	var count int64
 	if err := s.DB.Model(&models.JobVacancy{}).
 		Where("published_date <= ?", now).
@@ -92,9 +53,7 @@ func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.
 		return nil, fmt.Errorf("failed to count job vacancies: %w", err)
 	}
 
-	// Build Payload
 	payloads := make([]dto.JobVacancyInfo, 0, len(jobs))
-
 	for _, job := range jobs {
 
 		var pictureURL string
@@ -104,7 +63,6 @@ func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.
 			}
 		}
 
-		// Decode qualifications
 		var qualList []string
 		if len(job.Qualifications) > 0 {
 			_ = json.Unmarshal(job.Qualifications, &qualList)
@@ -132,10 +90,9 @@ func (s *ApplicantService) DataJobVacancy(ctx context.Context, limit int) (*dto.
 	}, nil
 }
 
-
 func (s *ApplicantService) DetailJobVacancy(ctx context.Context, jobVacancyID uuid.UUID) (*dto.JobVacancyInfo, error) {
+	
 	var job models.JobVacancy
-
 	if err := s.DB.
 		Preload("CompanyProfile").
 		Where("id = ?", jobVacancyID).
@@ -148,7 +105,6 @@ func (s *ApplicantService) DetailJobVacancy(ctx context.Context, jobVacancyID uu
 		return nil, fmt.Errorf("failed to fetch job vacancy detail: %w", err)
 	}
 
-	// --- Picture dari CompanyProfile ---
 	var pictureURL string
 	if job.CompanyProfile != nil && job.CompanyProfile.Picture != "" {
 		if url, err := utils.GeneratePresignedURL(ctx, job.CompanyProfile.Picture, 24*time.Hour); err == nil {
@@ -156,7 +112,6 @@ func (s *ApplicantService) DetailJobVacancy(ctx context.Context, jobVacancyID uu
 		}
 	}
 
-	// --- Decode qualifications JSON ---
 	var qualList []string
 	if len(job.Qualifications) > 0 {
 		_ = json.Unmarshal(job.Qualifications, &qualList)
@@ -180,15 +135,16 @@ func (s *ApplicantService) DetailJobVacancy(ctx context.Context, jobVacancyID uu
 	return resp, nil
 }
 
-
 func (s *ApplicantService) CreateApplicant(req *dto.ApplicantRequest, jobVacancyID, companyID uuid.UUID, ipAddress string) (*dto.ApplicantPayload, error) {
 	ctx := context.Background()
 	var resp *dto.ApplicantPayload
-
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		birthDate, err := time.Parse("02/01/2006", req.BirthDate)
+		birthDate, err := time.Parse("2006-01-02", req.BirthDate)
 		if err != nil {
-			return fmt.Errorf("invalid birthDate format (expected DD/MM/YYYY): %w", err)
+			birthDate, err = time.Parse(time.RFC3339, req.BirthDate)
+			if err != nil {
+				return fmt.Errorf("invalid birthDate format (expected YYYY-MM-DD or ISO 8601): %w", err)
+			}
 		}
 
 		cvPath := ""
@@ -243,7 +199,7 @@ func (s *ApplicantService) CreateApplicant(req *dto.ApplicantRequest, jobVacancy
 			return fmt.Errorf("failed to create applicant: %w", err)
 		}
 
-		if err := s.LogApplicantAction(tx, applicant.ID, "applied for job", ipAddress); err != nil {
+		if err := utils.LogApplicantAction(tx, applicant.ID, "applied for job", ipAddress); err != nil {
 			return fmt.Errorf("failed to log applicant action: %w", err)
 		}
 
@@ -254,7 +210,7 @@ func (s *ApplicantService) CreateApplicant(req *dto.ApplicantRequest, jobVacancy
 			Email:            applicant.Email,
 			Address:          applicant.Address,
 			BirthPlace:       applicant.BirthPlace,
-			BirthDate:        applicant.BirthDate.Format("02 January 2006"),
+			BirthDate:        helpers.DateFormat(applicant.BirthDate),
 			Gender:           applicant.Gender,
 			CVFileURL:        cvURL,
 			CertificateURL:   certURL,

@@ -65,7 +65,6 @@ func JwtAuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
-		// Set context values dari JWT claims
 		c.Set(CtxUserIDKey, claims.UserID)
 		c.Set(CtxEmployeeIDKey, claims.EmployeeID)
 		c.Set(CtxCompanyProfileIDKey, claims.CompanyProfileID)

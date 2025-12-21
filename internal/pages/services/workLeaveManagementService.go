@@ -110,9 +110,6 @@ func (s *WorkLeaveManagementService) ApproveWorkLeave(userID, employeeID, compan
 	workLeave.Status = req.Status
 	year := workLeave.StartDate.Year()
 
-	// ======================================================
-	// 🔥 FIX PENTING — ambil approver employee dari user_id
-	// ======================================================
 	var approver models.Employee
 	if err := tx.Where("user_id = ?", userID).First(&approver).Error; err != nil {
 		tx.Rollback()
@@ -120,7 +117,6 @@ func (s *WorkLeaveManagementService) ApproveWorkLeave(userID, employeeID, compan
 	}
 
 	workLeave.ApprovedBy = &approver.ID
-	// ======================================================
 
 	var leaveBalance models.LeaveBalance
 
@@ -165,8 +161,6 @@ func (s *WorkLeaveManagementService) ApproveWorkLeave(userID, employeeID, compan
 
 	var employee models.Employee
 	_ = s.DB.Where("id = ?", workLeave.EmployeeID).First(&employee)
-
-	// approver sudah ada dari query sebelumnya
 
 	_ = s.DB.Where("employee_id = ? AND year = ?", workLeave.EmployeeID, year).
 		First(&leaveBalance)

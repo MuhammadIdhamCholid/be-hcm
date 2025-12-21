@@ -40,7 +40,6 @@ func NewShiftService(db *gorm.DB) ShiftServiceInterface {
 func (s *ShiftService) GetWorkDays(ctx context.Context, userID, companyProfileID uuid.UUID) (*dto.WorkDayData, error) {
 	var workDays []models.WorkDay
 
-	// Preload tidak diperlukan karena WorkDay ini entity mandiri, tapi tetap pakai WithContext
 	if err := s.DB.WithContext(ctx).
 		Where("company_profile_id = ?", companyProfileID).
 		Order("created_at ASC").
@@ -48,7 +47,6 @@ func (s *ShiftService) GetWorkDays(ctx context.Context, userID, companyProfileID
 		return nil, fmt.Errorf("failed to fetch work days: %w", err)
 	}
 
-	// Convert ke DTO
 	result := make([]dto.WorkDaySimple, 0, len(workDays))
 	for _, wd := range workDays {
 		result = append(result, dto.WorkDaySimple{
@@ -65,7 +63,6 @@ func (s *ShiftService) GetWorkDays(ctx context.Context, userID, companyProfileID
 
 func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID uuid.UUID, req dto.ShiftRequest, ipAddress string) (*dto.ShiftInfo, error) {
 
-	// Parse tanggal
 	dateStart, err := time.Parse("2006-01-02", req.DateStart)
 	if err != nil {
 		return nil, fmt.Errorf("invalid dateStart format")
@@ -76,10 +73,8 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 		return nil, fmt.Errorf("invalid dateEnd format")
 	}
 
-	// Gunakan timezone Jakarta
 	loc, _ := time.LoadLocation("Asia/Jakarta")
 
-	// Gabungkan tanggal dan jam untuk ShiftStartTime/ShiftEndTime
 	fmt.Println("Parsing shiftStart:", req.DateStart+" "+req.ShiftStartTime)
 	shiftStart, err := time.ParseInLocation("2006-01-02 15:04", req.DateStart+" "+req.ShiftStartTime, loc)
 	if err != nil {
@@ -95,14 +90,12 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 
 	err = s.DB.Transaction(func(tx *gorm.DB) error {
 
-		// Cek duplicate shift name dalam company
 		var exists models.Shift
 		if err := tx.Where("shift_name = ? AND company_profile_id = ?", req.ShiftName, companyProfileID).
 			First(&exists).Error; err == nil {
 			return fmt.Errorf("shift '%s' already exists", req.ShiftName)
 		}
 
-		// Build model shift
 		shift := models.Shift{
 			ID:               uuid.New(),
 			CompanyProfileID: companyProfileID,
@@ -117,12 +110,10 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 			UpdatedAt:        time.Now().In(loc),
 		}
 
-		// Simpan shift
 		if err := tx.Create(&shift).Error; err != nil {
 			return err
 		}
 
-		// RELASI MANY-TO-MANY → WorkDays
 		if len(req.WorkDayIDs) > 0 {
 			var workdays []models.WorkDay
 			if err := tx.Where("id IN ?", req.WorkDayIDs).
@@ -135,7 +126,6 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 			}
 		}
 
-		// Log
 		if err := utils.LogAction(
 			tx, userID, companyProfileID,
 			fmt.Sprintf("Buat shift %s", shift.ShiftName),
@@ -144,7 +134,6 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 			return err
 		}
 
-		// Build response DTO
 		dayList := make([]dto.WorkDaySimple, 0)
 		for _, d := range shift.WorkDays {
 			dayList = append(dayList, dto.WorkDaySimple{
@@ -155,7 +144,6 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 
 		response = dto.ShiftInfo{
 			ID:               shift.ID.String(),
-			CompanyProfileID: companyProfileID.String(),
 			ShiftName:        shift.ShiftName,
 			WorkDays:         dayList,
 			DateStart:        helpers.DateFormat(shift.DateStart),
@@ -164,8 +152,6 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 			ShiftEndTime:     shift.ShiftEndTime.Format("15:04"),
 			IsNightShift:     shift.IsNightShift,
 			IsActive:         shift.IsActive,
-			CreatedAt:        helpers.DateFormat(shift.CreatedAt),
-			UpdatedAt:        helpers.DateFormat(shift.UpdatedAt),
 		}
 
 		return nil
@@ -181,37 +167,40 @@ func (s *ShiftService) CreateShift(ctx context.Context, userID, companyProfileID
 
 func (s *ShiftService) DeleteShift(userID, companyProfileID, shiftID uuid.UUID, ipAddress string) error {
 
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+    return s.DB.Transaction(func(tx *gorm.DB) error {
 
-		var shift models.Shift
-		if err := tx.Preload("WorkDays").
-			Where("id = ? AND company_profile_id = ?", shiftID, companyProfileID).
-			First(&shift).Error; err != nil {
-			return fmt.Errorf("shift not found")
-		}
+        var shift models.Shift
+        if err := tx.Preload("WorkDays").
+            Where("id = ? AND company_profile_id = ?", shiftID, companyProfileID).
+            First(&shift).Error; err != nil {
+            return fmt.Errorf("shift not found")
+        }
 
-		// Hapus relasi many-to-many workdays
-		if err := tx.Model(&shift).Association("WorkDays").Clear(); err != nil {
-			return fmt.Errorf("failed to clear workday relations: %w", err)
-		}
+        if err := tx.Model(&shift).Association("WorkDays").Clear(); err != nil {
+            return fmt.Errorf("failed to clear workday relations: %w", err)
+        }
 
-		// Hapus shift
-		if err := tx.Delete(&shift).Error; err != nil {
-			return fmt.Errorf("failed to delete shift: %w", err)
-		}
+        if err := tx.Where("shift_id = ?", shiftID).
+            Delete(&models.ShiftAssignment{}).Error; err != nil {
+            return fmt.Errorf("failed to delete shift assignments: %w", err)
+        }
 
-		// Log
-		if err := utils.LogAction(
-			tx, userID, companyProfileID,
-			fmt.Sprintf("Menghapus shift %s", shift.ShiftName),
-			ipAddress,
-		); err != nil {
-			return err
-		}
+        if err := tx.Delete(&shift).Error; err != nil {
+            return fmt.Errorf("failed to delete shift: %w", err)
+        }
 
-		return nil
-	})
+        if err := utils.LogAction(
+            tx, userID, companyProfileID,
+            fmt.Sprintf("Menghapus shift %s", shift.ShiftName),
+            ipAddress,
+        ); err != nil {
+            return err
+        }
+
+        return nil
+    })
 }
+
 
 func (s *ShiftService) DataShift(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataShift, error) {
 
@@ -238,17 +227,14 @@ func (s *ShiftService) DataShift(ctx context.Context, companyProfileID uuid.UUID
 
 		result = append(result, dto.ShiftInfo{
 			ID:               shift.ID.String(),
-			CompanyProfileID: companyProfileID.String(),
 			ShiftName:        shift.ShiftName,
 			WorkDays:         workdays,
-			DateStart:        shift.DateStart.Format("2006-01-02"),
-			DateEnd:          shift.DateEnd.Format("2006-01-02"),
+			DateStart:        helpers.DateFormat(shift.DateStart),
+			DateEnd:          helpers.DateFormat(shift.DateEnd),
 			ShiftStartTime:   shift.ShiftStartTime.Format("15:04"),
 			ShiftEndTime:     shift.ShiftEndTime.Format("15:04"),
 			IsNightShift:     shift.IsNightShift,
 			IsActive:         shift.IsActive,
-			CreatedAt:        helpers.DateFormat(shift.CreatedAt),
-			UpdatedAt:        helpers.DateFormat(shift.UpdatedAt),
 		})
 	}
 

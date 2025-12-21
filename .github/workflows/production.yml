@@ -1,0 +1,132 @@
+name: Go Backend CI/CD (Production Only)
+
+on:
+  push:
+    branches:
+      - production
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run TruffleHog Secret Scan
+        uses: trufflesecurity/trufflehog@main
+        with:
+          scan: filesystem
+          path: .
+          fail: true
+
+  gosec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.25"
+      - name: Install gosec
+        run: go install github.com/securego/gosec/v2/cmd/gosec@latest
+      - name: Run gosec
+        run: |
+          gosec -fmt=json -out=gosec-report.json -no-fail ./...
+          gosec -fmt=text -out=gosec-report.txt -no-fail ./...
+      - name: Upload gosec report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gosec-report
+          path: |
+            gosec-report.json
+            gosec-report.txt
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [secret-scan, gosec]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.25"
+      - name: Build production binary
+        run: |
+          mkdir -p build
+          go build -o build/backend-prod ./main.go
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-binary
+          path: build/
+
+  trivy-scan:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run filesystem scan
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: table
+          output: trivy-fs-report.txt
+          severity: MEDIUM,HIGH,CRITICAL
+          scanners: vuln,secret,misconfig
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-fs-report
+          path: trivy-fs-report.txt
+
+  deploy:
+    runs-on: [self-hosted, linux, x64, backend]
+    needs: [build, trivy-scan]
+    steps:
+      - name: Download binary
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-binary
+          path: ./build
+
+      - name: Setup deploy variables
+        run: |
+          echo "DEPLOY_ENV=production" >> $GITHUB_ENV
+          echo "BINARY_NAME=backend-prod" >> $GITHUB_ENV
+          echo "SERVER_HOST=${{ secrets.PROD_HOST }}" >> $GITHUB_ENV
+          echo "SERVER_USER=${{ secrets.PROD_USER }}" >> $GITHUB_ENV
+
+      - name: Copy files via SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          # Preserve newlines when writing the private key
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+          echo "${{ secrets.ENV_PRODUCTION }}" > .env
+
+          # Quick connectivity test: fail early with a clear message if SSH is refused
+          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -i ~/.ssh/id_rsa $SERVER_USER@$SERVER_HOST 'echo "SSH OK"' || { echo "ERROR: SSH connection to $SERVER_HOST refused or timed out"; exit 1; }
+
+          # Upload to /tmp on the remote host then move into place with sudo to avoid permission issues
+          scp -o StrictHostKeyChecking=no -o ConnectTimeout=10 -i ~/.ssh/id_rsa ./build/$BINARY_NAME $SERVER_USER@$SERVER_HOST:/tmp/$BINARY_NAME
+          scp -o StrictHostKeyChecking=no -o ConnectTimeout=10 -i ~/.ssh/id_rsa .env $SERVER_USER@$SERVER_HOST:/tmp/.env
+
+          # Move files into /opt/backend using sudo (expand $BINARY_NAME locally)
+          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -i ~/.ssh/id_rsa $SERVER_USER@$SERVER_HOST << EOF
+          sudo mkdir -p /opt/backend
+          sudo mv /tmp/$BINARY_NAME /opt/backend/$BINARY_NAME
+          sudo mv /tmp/.env /opt/backend/.env
+          sudo chmod 755 /opt/backend/$BINARY_NAME || true
+          EOF
+
+      - name: Restart backend service
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 -i ~/.ssh/id_rsa $SERVER_USER@$SERVER_HOST << 'EOF'
+          sudo systemctl daemon-reload
+          sudo systemctl restart backend.service
+          sudo systemctl status backend.service --no-pager
+          EOF

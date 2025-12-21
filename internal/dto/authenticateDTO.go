@@ -1,8 +1,8 @@
 package dto
 
 type LoginRequest struct {
-	Email    string `json:"email" binding:"required,email" example:"jono@example.com"`
-	Password string `json:"password" binding:"required" example:"password"`
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required"`
 }
 
 type OAuthLoginRequest struct {
@@ -13,11 +13,10 @@ type VerifyOTPRequest struct {
 	OTP string `json:"otp" binding:"required,len=6"`
 }
 
-
 type CompleteProfileRequest struct {
-	Name        string `json:"name" binding:"required" example:"Jono"`
-	PhoneNumber string `json:"phoneNumber" binding:"required" example:"081234567890"`
-	CompanyName string `json:"companyName" binding:"required" example:"PT. ABC"`
+	Name        string `json:"name" binding:"required"`
+	PhoneNumber string `json:"phoneNumber" binding:"required"`
+	CompanyName string `json:"companyName" binding:"required"`
 }
 
 type AuthResponse struct {
@@ -51,13 +50,7 @@ type CompanyInfo struct {
 }
 
 type ResendOTPResponse struct {
-	Message string `json:"message" example:"OTP resent successfully"`
-}
-
-// response verify otp
-type VerifyOTPPasswordResponse struct {
-	Message    string `json:"message" example:"OTP verified successfully"`
-	ResetToken string `json:"resetToken" example:"jwt-token-for-reset-password"`
+	Message string `json:"message"`
 }
 
 

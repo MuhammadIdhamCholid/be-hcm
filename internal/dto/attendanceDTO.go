@@ -18,16 +18,23 @@ type AttendanceInfo struct {
 	IDCardNumber string `json:"idCardNumber"`
 	EmployeeName string `json:"employeeName"`
 	Date         string `json:"date"`
-	CheckInTime  string `json:"checkInTime,omitempty"`
-	CheckOutTime string `json:"checkOutTime,omitempty"`
-	Status       string `json:"status"`
 
+	// Check-in
+	CheckInTime   *string `json:"checkInTime,omitempty"`
+	StatusCheckIn string  `json:"statusCheckIn,omitempty"`
+	CheckInNote   *string `json:"checkInNote,omitempty"`
+
+	// Check-out
+	CheckOutTime   *string `json:"checkOutTime,omitempty"`
+	StatusCheckOut string  `json:"statusCheckOut,omitempty"`
+	CheckOutNote   *string `json:"checkOutNote,omitempty"`  
+	WorkDuration   *string `json:"workDuration,omitempty"` 
+
+	// Lokasi
 	Latitude  *float64 `json:"latitude,omitempty"`
 	Longitude *float64 `json:"longitude,omitempty"`
-
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
 }
+
 
 type DataAttendance struct {
 	Count int              `json:"count"`
@@ -37,4 +44,10 @@ type DataAttendance struct {
 type AttendanceDownloadRequest struct {
 	Month  *int   `form:"month" json:"month"`
 	Format string `form:"format" json:"format" binding:"required,oneof=pdf csv"`
+}
+
+type GetEmployeeShiftResponse struct {
+	ShiftAssignmentID string    `json:"shiftAssignmentId"`
+	EmployeeID        string    `json:"employeeId"`
+	Shift             ShiftInfo `json:"shift"`
 }

@@ -66,43 +66,51 @@ func main() {
 		log.Fatalf("Error dropping tables: %v", err)
 	}
 	if err := db.AutoMigrate(
-		// --- Base tables ---
+		// ===== Core =====
 		&models.User{},
 		&models.CompanyProfile{},
 		&models.File{},
 		&models.Package{},
+		&models.CompanyPackageHistory{},
 
-		// --- Company-related & role-based tables ---
+		// ===== Auth / ACL =====
 		&models.Role{},
 		&models.Permission{},
 		&models.RolePermission{},
-		&models.CompanyPackageHistory{},
+		&models.CasbinRule{},
 
-		// --- Organization structure ---
+		// ===== HR Master =====
 		&models.Department{},
-		&models.JobVacancy{},
-		&models.Applicant{},
-
-		// --- Shift and Employee tables ---
 		&models.Shift{},
-				&models.WorkDay{},
+		&models.WorkDay{},
 		&models.ShiftWorkDay{},
 		&models.AttendanceRule{},
 		&models.RollingShiftRule{},
 		&models.RollingShiftPattern{},
+
+		// ===== Employee =====
 		&models.Employee{},
 		&models.ShiftAssignment{},
 
-		// --- Operational / transactional tables ---
+		// ===== Work Plan (PARENT DULU!) =====
 		&models.WorkPlan{},
 		&models.WorkTask{},
+
+		// ===== Relasi Work Plan (CHILD) =====
+		&models.WorkPlanDepartment{},
+		&models.WorkTaskAssignees{},
+
+		// ===== Attendance & Leave =====
 		&models.LeaveBalance{},
 		&models.WorkLeave{},
 		&models.Attendance{},
-		&models.LogAction{},
 
-		// --- Casbin / auth policies ---
-		&models.CasbinRule{},
+		// ==== Job Vacancies & Applicants =====
+		&models.JobVacancy{},
+		&models.Applicant{},
+
+		// ===== Log =====
+		&models.LogAction{},
 	); err != nil {
 		log.Fatalf("failed to migrate database: %v", err)
 	}

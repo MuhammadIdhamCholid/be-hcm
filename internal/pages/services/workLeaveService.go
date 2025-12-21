@@ -34,12 +34,10 @@ func NewWorkLeaveService(db *gorm.DB, cfg *config.Config) WorkLeaveServiceInterf
 }
 
 func (s *WorkLeaveService) CreateWorkLeave(ctx context.Context, userID, employeeID, companyProfileID uuid.UUID, req dto.CreateWorkLeaveRequest, ipAddress string) (*dto.WorkLeavePayload, error) {
-
 	loc, _ := time.LoadLocation("Asia/Jakarta")
 	startDate := req.StartDate.In(loc)
 	endDate := req.EndDate.In(loc)
 
-	// Validasi tanggal
 	if endDate.Before(startDate) {
 		return nil, fmt.Errorf("end date cannot be before start date")
 	}
@@ -47,7 +45,6 @@ func (s *WorkLeaveService) CreateWorkLeave(ctx context.Context, userID, employee
 	totalDays := int(endDate.Sub(startDate).Hours()/24) + 1
 	currentYear := startDate.Year()
 
-	// Ambil leave balance
 	var leaveTicket models.LeaveBalance
 	if err := s.DB.WithContext(ctx).
 		Where("employee_id = ? AND year = ?", employeeID, currentYear).
@@ -208,7 +205,6 @@ func (s *WorkLeaveService) HistoryWorkLeaveEmployee(ctx context.Context, userID,
 func (s *WorkLeaveService) GetLeaveBalanceByEmployeeID(ctx context.Context, companyID, employeeID uuid.UUID, year int) (*dto.LeaveBalanceInfo, error) {
 	var lb models.LeaveBalance
 
-	// Gunakan WithContext untuk passing ctx ke GORM
 	err := s.DB.WithContext(ctx).
 		Where("company_profile_id = ? AND employee_id = ? AND year = ?", companyID, employeeID, year).
 		First(&lb).Error
@@ -219,13 +215,11 @@ func (s *WorkLeaveService) GetLeaveBalanceByEmployeeID(ctx context.Context, comp
 		return nil, err
 	}
 
-	// Hitung totalQuantity
 	totalQuantity := lb.MaxQuantity - lb.Used
 	if totalQuantity < 0 {
 		totalQuantity = 0
 	}
 
-	// Mapping ke DTO
 	result := &dto.LeaveBalanceInfo{
 		ID:            lb.ID.String(),
 		EmployeeID:    lb.EmployeeID.String(),

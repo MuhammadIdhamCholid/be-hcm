@@ -36,15 +36,12 @@ func NewWorkLeaveHandler(workLeaveService services.WorkLeaveServiceInterface) *W
 // @Failure 500 {object} dto.Error "Failed to create work leave"
 // @Router /api/work-leave/{employee_id}/create [post]
 func (h *WorkLeaveHandler) CreateWorkLeaveHandler(c *gin.Context) {
-	ctx := c.Request.Context()
-	param := c.Param("employee_id")
-	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
 		ipAddress = "unknown"
 	}
-
+	
+	userIDStr := middleware.GetUserID(c)
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		log.Printf("[ERROR] CreateWorkLeaveHandler - invalid user ID: %v", err)
@@ -54,7 +51,8 @@ func (h *WorkLeaveHandler) CreateWorkLeaveHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	param := c.Param("employee_id")
 	employeeID, err := uuid.Parse(param)
 	if err != nil {
 		log.Printf("[ERROR] CreateWorkLeaveHandler - invalid employee ID: %v", err)
@@ -64,7 +62,8 @@ func (h *WorkLeaveHandler) CreateWorkLeaveHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	companyIDStr := middleware.GetCompanyProfileID(c)
 	companyID, err := uuid.Parse(companyIDStr)
 	if err != nil {
 		log.Printf("[ERROR] CreateWorkLeaveHandler - invalid company profile ID: %v", err)
@@ -74,7 +73,8 @@ func (h *WorkLeaveHandler) CreateWorkLeaveHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	ctx := c.Request.Context()
 	var req dto.CreateWorkLeaveRequest
 	if err := c.ShouldBind(&req); err != nil {
 		log.Printf("[ERROR] CreateWorkLeaveHandler - invalid request body: %v", err)
@@ -112,11 +112,9 @@ func (h *WorkLeaveHandler) CreateWorkLeaveHandler(c *gin.Context) {
 // @Failure 500 {object} dto.Error "Failed to fetch work leave history"
 // @Router /api/work-leave/history/{employee_id} [get]
 func (h *WorkLeaveHandler) HistoryWorkLeaveEmployeeHandler(c *gin.Context) {
-	param := c.Param("employee_id") 
-
+	
+	
 	companyIDStr := middleware.GetCompanyProfileID(c)
-	userIDStr := middleware.GetUserID(c)
-
 	companyID, err := uuid.Parse(companyIDStr)
 	if err != nil {
 		log.Println("[ERROR] HistoryWorkLeaveEmployeeHandler - invalid parameter company ID:", err)
@@ -126,7 +124,8 @@ func (h *WorkLeaveHandler) HistoryWorkLeaveEmployeeHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	param := c.Param("employee_id") 
 	employeeID, err := uuid.Parse(param)
 	if err != nil {
 		log.Println("[ERROR] HistoryWorkLeaveEmployeeHandler - invalid parameter employee ID:", err)
@@ -137,6 +136,7 @@ func (h *WorkLeaveHandler) HistoryWorkLeaveEmployeeHandler(c *gin.Context) {
 		return
 	}
 
+	userIDStr := middleware.GetUserID(c)
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		log.Println("[ERROR] HistoryWorkLeaveEmployeeHandler - invalid user ID:", err)
@@ -158,10 +158,7 @@ func (h *WorkLeaveHandler) HistoryWorkLeaveEmployeeHandler(c *gin.Context) {
 	}
 
 	log.Println("[INFO] HistoryWorkLeaveEmployeeHandler - work leave history fetched successfully")
-	c.JSON(http.StatusOK, dto.DataWorkLeave{
-		Count: resp.Count,
-		Data:  resp.Data,
-	})
+	c.JSON(http.StatusOK, resp)
 }
 
 // DataLeaveTicketEmployeeHandler godoc
@@ -177,9 +174,7 @@ func (h *WorkLeaveHandler) HistoryWorkLeaveEmployeeHandler(c *gin.Context) {
 // @Failure 500 {object} dto.Error "Failed to fetch leave tickets"
 // @Router /api/work-leave/leave-balance/{employee_id} [get]
 func (h *WorkLeaveHandler) DataLeaveTicketEmployeeHandler(c *gin.Context) {
-	param := c.Param("employee_id") 
-	ctx := c.Request.Context()
-
+	
 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
 	if err != nil {
@@ -190,7 +185,8 @@ func (h *WorkLeaveHandler) DataLeaveTicketEmployeeHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	param := c.Param("employee_id") 
 	employeeID, err := uuid.Parse(param)
 	if err != nil {
 		log.Printf("[ERROR] DataLeaveTicketEmployeeHandler - invalid employee ID: %v", err)
@@ -200,9 +196,9 @@ func (h *WorkLeaveHandler) DataLeaveTicketEmployeeHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	ctx := c.Request.Context()
 	year := time.Now().Year()
-
 	resp, err := h.WorkLeaveService.GetLeaveBalanceByEmployeeID(ctx, companyProfileID, employeeID, year)
 	if err != nil {
 		log.Printf("[ERROR] DataLeaveTicketEmployeeHandler - failed to fetch leave balance: %v", err)

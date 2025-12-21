@@ -10,7 +10,7 @@ type ApplicantRequest struct {
 	Email           string                `form:"email" json:"email" binding:"required,email"`
 	Address         string                `form:"address" json:"address" binding:"required"`
 	BirthPlace      string                `form:"birthPlace" json:"birthPlace" binding:"required"`
-	BirthDate       string                `form:"birthDate" json:"birthDate" binding:"required"` // DD/MM/YYYY
+	BirthDate       string                `form:"birthDate" json:"birthDate" binding:"required"`
 	Gender          string                `form:"gender" json:"gender" binding:"required"`
 	CVFile          *multipart.FileHeader `form:"cvFile" json:"cvFile" binding:"required"`
 	CertificateFile *multipart.FileHeader `form:"certificateFile" json:"certificateFile" binding:"required"`
@@ -21,6 +21,7 @@ type ApplicantPayload struct {
 	ID               string `json:"id"`
 	JobVacancyID     string `json:"jobVacancyId"`
 	CompanyProfileID string `json:"companyProfileId"`
+	PositionApplied  string `json:"positionApplied"`
 	FullName         string `json:"fullName"`
 	PhoneNumber      string `json:"phoneNumber"`
 	Email            string `json:"email"`
@@ -43,4 +44,3 @@ type DataApplicant struct {
 	Count int                `json:"count"`
 	Data  []ApplicantPayload `json:"data"`
 }
-

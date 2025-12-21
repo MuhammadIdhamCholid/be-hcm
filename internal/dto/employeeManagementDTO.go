@@ -70,8 +70,10 @@ type EmployeeDetailResponse struct {
 	Address         string `json:"address"`
 	DomicileAddress string `json:"domicileAddress"`
 	BloodType       string `json:"bloodType"`
+	Email           string `json:"email"`
 
 	// === DATA PEKERJAAN ===
+	IsVerified       bool                  `json:"isVerified"`
 	IDCardNumber     string                `json:"idCardNumber"`
 	JoinedDate       string                `json:"joinedDate"`
 	EmploymentStatus string                `json:"employmentStatus"`

@@ -17,7 +17,7 @@ func AuthenticationRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gor
 	permissionForUser := services.NewRoleAndPermissionService(db, enforcer)
 	companyInfoForUser := services.NewCompanyProfileService(db, &config.Cfg)
 
-	authService := services.NewAuthService(permissionForUser, companyInfoForUser, database.RedisClient, database.FirebaseAuthClient , db)
+	authService := services.NewAuthService(permissionForUser, companyInfoForUser, database.RedisClient, database.FirebaseAuthClient, db, config.Cfg.DefaultUserPassword	)
 	authHandler := handlers.NewAuthHandler(authService, enforcer)
 
 	passwordService := services.NewForgotPasswordService(database.DB)
@@ -58,7 +58,7 @@ func AuthenticationRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gor
 		"/reset-password/:token",
 		passwordHandler.ResetPasswordHandler,
 	)
-	
+
 	completeProfile := r.Group("/complete-profile")
 	completeProfile.Use(middleware.JwtAuthMiddleware())
 	{

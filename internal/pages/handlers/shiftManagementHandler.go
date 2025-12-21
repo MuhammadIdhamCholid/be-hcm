@@ -22,7 +22,6 @@ func NewShiftHandler(shiftService services.ShiftServiceInterface) *ShiftHandler 
 	}
 }
 
-
 // GetWorkDaysHandler godoc
 // @ID GetWorkDays
 // @Security BearerToken

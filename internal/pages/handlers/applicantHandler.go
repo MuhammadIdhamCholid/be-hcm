@@ -42,11 +42,11 @@ func NewApplicantHandler(applicantService services.ApplicantServiceInterface) *A
 // @Failure 400 {object} dto.Error "Invalid request payload or missing parameters"
 // @Failure 401 {object} dto.Error "Unauthorized"
 // @Failure 500 {object} dto.Error "Failed to create applicant"
-// @Router /api/landing-page/create-applicant/{company_id}/{job_vacancy_id} [post]
+// @Router /api/landing-page/create-applicant/{company_profile_id}/{job_vacancy_id} [post]
 func (h *ApplicantHandler) CreateApplicantHandler(c *gin.Context) {
 	var req dto.ApplicantRequest
 
-	paramCompany := c.Param("company_id")
+	paramCompany := c.Param("company_profile_id")
 	paramJob := c.Param("job_vacancy_id")
 
 	if paramCompany == "" || paramJob == "" {

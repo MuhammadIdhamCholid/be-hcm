@@ -83,24 +83,20 @@ func (h *WorkLeaveManagementHandler) DetailWorkLeaveHandler(c *gin.Context) {
 // @Failure 500 {object} dto.Error "Failed to approve or reject work leave"
 // @Router /api/work-leave-management/approved/{work_leave_id} [put]
 func (h *WorkLeaveManagementHandler) ApproveOrRejectWorkLeaveHandler(c *gin.Context) {
-    workLeaveIDStr := c.Param("work_leave_id")
-    userIDStr := middleware.GetUserID(c)
+	ipAddress := c.ClientIP()
+	if ipAddress == "" {
+		ipAddress = "unknown"
+	}
+
+	userIDStr := middleware.GetUserID(c)
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		log.Printf("[ERROR] invalid user ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid user ID", Detail: err.Error()})
+		return
+	}
+
 	employeeIDStr := middleware.GetEmployeeID(c)
-    companyProfileIDStr := middleware.GetCompanyProfileID(c)
-
-    ipAddress := c.ClientIP()
-    if ipAddress == "" {
-        ipAddress = "unknown"
-    }
-
-    // Validate UUID
-    userID, err := uuid.Parse(userIDStr)
-    if err != nil {
-        log.Printf("[ERROR] invalid user ID: %v", err)
-        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid user ID", Detail: err.Error()})
-        return
-    }
-
 	employeeID, err := uuid.Parse(employeeIDStr)
 	if err != nil {
 		log.Printf("[ERROR] invalid employee ID: %v", err)
@@ -108,45 +104,45 @@ func (h *WorkLeaveManagementHandler) ApproveOrRejectWorkLeaveHandler(c *gin.Cont
 		return
 	}
 
-    companyProfileID, err := uuid.Parse(companyProfileIDStr)
-    if err != nil {
-        log.Printf("[ERROR] invalid companyProfileID: %v", err)
-        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid company profile ID", Detail: err.Error()})
-        return
-    }
+	companyProfileIDStr := middleware.GetCompanyProfileID(c)
+	companyProfileID, err := uuid.Parse(companyProfileIDStr)
+	if err != nil {
+		log.Printf("[ERROR] invalid companyProfileID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid company profile ID", Detail: err.Error()})
+		return
+	}
 
-    workLeaveID, err := uuid.Parse(workLeaveIDStr)
-    if err != nil {
-        log.Printf("[ERROR] invalid workLeaveID: %v", err)
-        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid work leave ID", Detail: err.Error()})
-        return
-    }
+	workLeaveIDStr := c.Param("work_leave_id")
+	workLeaveID, err := uuid.Parse(workLeaveIDStr)
+	if err != nil {
+		log.Printf("[ERROR] invalid workLeaveID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid work leave ID", Detail: err.Error()})
+		return
+	}
 
-    // Bind Request
-    var req dto.ApproveWorkLeaveRequest
-    if err := c.ShouldBindJSON(&req); err != nil {
-        log.Printf("[ERROR] invalid request body: %v", err)
-        c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid request body", Detail: err.Error()})
-        return
-    }
+	var req dto.ApproveWorkLeaveRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Printf("[ERROR] invalid request body: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid request body", Detail: err.Error()})
+		return
+	}
 
-    log.Printf("[INFO] Approve request: user=%s company=%s workLeave=%s status=%s",
-        userID, companyProfileID, workLeaveID, req.Status)
+	log.Printf("[INFO] Approve request: user=%s company=%s workLeave=%s status=%s",
+		userID, companyProfileID, workLeaveID, req.Status)
 
-    // FIX URUTAN PARAM !!!
-    resp, err := h.WorkLeaveManagementService.
-        ApproveWorkLeave(userID, employeeID, companyProfileID, workLeaveID, req, ipAddress)
-    if err != nil {
-        log.Printf("[ERROR] approve failed: %v", err)
-        c.JSON(http.StatusInternalServerError, dto.Error{
-            Message: "failed to approve or reject",
-            Detail:  err.Error(),
-        })
-        return
-    }
+	resp, err := h.WorkLeaveManagementService.
+		ApproveWorkLeave(userID, employeeID, companyProfileID, workLeaveID, req, ipAddress)
+	if err != nil {
+		log.Printf("[ERROR] approve failed: %v", err)
+		c.JSON(http.StatusInternalServerError, dto.Error{
+			Message: "failed to approve or reject",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
-    log.Printf("[INFO] Work leave processed successfully")
-    c.JSON(http.StatusOK, resp)
+	log.Printf("[INFO] Work leave processed successfully")
+	c.JSON(http.StatusOK, resp)
 }
 
 // DataWorkLeavesHandler godoc
@@ -161,7 +157,6 @@ func (h *WorkLeaveManagementHandler) ApproveOrRejectWorkLeaveHandler(c *gin.Cont
 // @Failure 500 {object} dto.Error "Failed to fetch work leaves"
 // @Router /api/work-leave-management/data [get]
 func (h *WorkLeaveManagementHandler) DataWorkLeavesHandler(c *gin.Context) {
-	ctx := c.Request.Context()
 	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
 	if err != nil {
@@ -173,6 +168,7 @@ func (h *WorkLeaveManagementHandler) DataWorkLeavesHandler(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
 	workLeaves, err := h.WorkLeaveManagementService.DataWorkLeave(ctx, companyProfileID)
 	if err != nil {
 		log.Printf("[ERROR] GetAllWorkLeavesHandler - failed to fetch work leaves: %v", err)

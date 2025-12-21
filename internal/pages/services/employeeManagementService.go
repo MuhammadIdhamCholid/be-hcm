@@ -145,7 +145,7 @@ func (s *EmployeeManagementService) CreateEmployee(userID, companyProfileID uuid
 			RoleID:           role.ID,
 			EmploymentStatus: req.EmploymentStatus,
 			JoinedDate:       joinedDate,
-			Status:           "Active",
+			Status:           "active",
 			CreatedAt:        time.Now(),
 		}
 		if err := tx.WithContext(ctx).Create(employee).Error; err != nil {
@@ -368,7 +368,7 @@ func (s *EmployeeManagementService) DeleteEmployee(userID, employeeID, companyPr
 	ctx := context.Background()
 
 	return s.DB.Transaction(func(tx *gorm.DB) error {
-
+		// 1. Cek apakah employee ada
 		var employee models.Employee
 		if err := tx.WithContext(ctx).
 			Preload("User").
@@ -380,13 +380,33 @@ func (s *EmployeeManagementService) DeleteEmployee(userID, employeeID, companyPr
 			return fmt.Errorf("failed to fetch employee: %w", err)
 		}
 
+		// 2. Hapus data terkait terlebih dahulu (CASCADE manual)
+		// Hapus shift assignments
+		if err := tx.Where("employee_id = ?", employeeID).Delete(&models.ShiftAssignment{}).Error; err != nil {
+			return fmt.Errorf("failed to delete shift assignments: %w", err)
+		}
+
+		// Hapus attendance records jika ada
+		if err := tx.Where("employee_id = ?", employeeID).Delete(&models.Attendance{}).Error; err != nil {
+			// Log warning saja, jangan gagal keseluruhan
+			log.Printf("Warning: failed to delete attendance records: %v", err)
+		}
+
+		// Hapus leave requests jika ada
+		if err := tx.Where("employee_id = ?", employeeID).Delete(&models.WorkLeave{}).Error; err != nil {
+			log.Printf("Warning: failed to delete leave requests: %v", err)
+		}
+
+
+		// 3. Hapus employee
+		if err := tx.Delete(&employee).Error; err != nil {
+			return fmt.Errorf("failed to delete employee: %w", err)
+		}
+
+		// 4. Cek dan hapus user jika tidak ada employee lain yang menggunakan
 		var associatedUserID uuid.UUID
 		if employee.User != nil {
 			associatedUserID = employee.User.ID
-		}
-
-		if err := tx.Delete(&employee).Error; err != nil {
-			return fmt.Errorf("failed to delete employee: %w", err)
 		}
 
 		if associatedUserID != uuid.Nil {
@@ -402,6 +422,7 @@ func (s *EmployeeManagementService) DeleteEmployee(userID, employeeID, companyPr
 			}
 		}
 
+		// 5. Log action
 		action := fmt.Sprintf("Menghapus pegawai '%s'", employee.FullName)
 		if err := utils.LogAction(tx, userID, companyProfileID, action, ipAddress); err != nil {
 			return fmt.Errorf("failed to log action: %w", err)
@@ -642,6 +663,7 @@ func (s *EmployeeManagementService) DetailEmployee(ctx context.Context, employee
 		// INFORMASI PRIBADI
 		Picture:         helpers.SafeStringPtr(emp.Picture),
 		FullName:        emp.FullName,
+		Email:           emp.User.Email,
 		BirthPlace:      helpers.SafeStringPtr(emp.BirthPlace),
 		BirthDate:       birthDate,
 		Gender:          helpers.SafeStringPtr(emp.Gender),
@@ -655,6 +677,7 @@ func (s *EmployeeManagementService) DetailEmployee(ctx context.Context, employee
 		BloodType:       helpers.SafeStringPtr(emp.BloodType),
 
 		// Pekerjaan
+		IsVerified:       emp.User.IsVerified,
 		IDCardNumber:     helpers.SafeStringPtr(emp.IDCardNumber),
 		JoinedDate:       joinedDate,
 		EmploymentStatus: emp.EmploymentStatus,

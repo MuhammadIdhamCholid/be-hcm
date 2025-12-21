@@ -225,7 +225,7 @@ func CreateEmployee(db *gorm.DB, user models.User, company models.CompanyProfile
 					CompanyProfileID: company.ID,
 					RoleID:           role.ID,
 					FullName:        req.Name,
-					Status:           "Active",
+					Status:           "active",
 					CreatedAt: now,
 				}
 

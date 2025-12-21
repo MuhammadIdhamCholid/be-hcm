@@ -37,6 +37,7 @@ func NewApplicantManagementHandler(applicantManagementService services.Applicant
 // @Failure 500 {object} dto.Error "Failed to update applicant status"
 // @Router /api/applicant-management/approved/{applicant_id} [put]
 func (h *ApplicantManagementHandler) UpdateApplicantStatusHandler(c *gin.Context) {
+	ctx := c.Request.Context()
 	paramApplicant := c.Param("applicant_id")
 	applicantID, err := uuid.Parse(paramApplicant)
 	if err != nil {
@@ -68,16 +69,6 @@ func (h *ApplicantManagementHandler) UpdateApplicantStatusHandler(c *gin.Context
 		return
 	}
 
-	employeeID, err := uuid.Parse(middleware.GetEmployeeID(c))
-	if err != nil {
-		log.Printf("[ERROR] UpdateApplicantStatus - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
-
 	companyProfileID, err := uuid.Parse(middleware.GetCompanyProfileID(c))
 	if err != nil {
 		log.Printf("[ERROR] UpdateApplicantStatus - invalid company ID: %v", err)
@@ -93,7 +84,7 @@ func (h *ApplicantManagementHandler) UpdateApplicantStatusHandler(c *gin.Context
 		ipAddress = "unknown"
 	}
 
-	resp, err := h.ApplicantManagementService.UpdateApplicantStatus(applicantID, companyProfileID, userID, employeeID, &req, ipAddress)
+	resp, err := h.ApplicantManagementService.UpdateApplicantStatus(ctx, applicantID, companyProfileID, userID, &req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] UpdateApplicantStatus - failed to update applicant status: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{
@@ -144,10 +135,7 @@ func (h *ApplicantManagementHandler) DataApplicantHandler(c *gin.Context) {
 	}
 
 	log.Printf("[INFO] DataApplicantHandler - fetched %d applicants", resp.Count)
-	c.JSON(http.StatusOK, dto.DataApplicant{
-		Count: resp.Count,
-		Data:  resp.Data,
-	})
+	c.JSON(http.StatusOK, resp)
 }
 
 // DetailApplicantHandler godoc
@@ -168,6 +156,15 @@ func (h *ApplicantManagementHandler) DataApplicantHandler(c *gin.Context) {
 func (h *ApplicantManagementHandler) DetailApplicantHandler(c *gin.Context) {
 	ctx := c.Request.Context()
 	paramApplicant := c.Param("applicant_id")
+	applicantID, err := uuid.Parse(paramApplicant)
+	if err != nil {
+		log.Printf("[ERROR] DetailApplicantHandler - invalid applicant ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "invalid applicant ID",
+			Detail:  err.Error(),
+		})
+		return
+	}
 
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	companyID, err := uuid.Parse(companyIDStr)
@@ -180,17 +177,8 @@ func (h *ApplicantManagementHandler) DetailApplicantHandler(c *gin.Context) {
 		return
 	}
 
-	applicantID, err := uuid.Parse(paramApplicant)
-	if err != nil {
-		log.Printf("[ERROR] DetailApplicantHandler - invalid applicant ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid applicant ID",
-			Detail:  err.Error(),
-		})
-		return
-	}
 
-	resp, err := h.ApplicantManagementService.DetailApplicant(ctx, applicantID, companyID)
+	resp, err := h.ApplicantManagementService.DetailApplicant(ctx, companyID, applicantID)
 	if err != nil {
 		log.Printf("[ERROR] DetailApplicantHandler - failed to fetch applicant: %v", err)
 		c.JSON(http.StatusNotFound, dto.Error{

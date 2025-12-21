@@ -70,44 +70,52 @@ func ConnectPostgres() {
 	// 	}
 	// }
 
-	if err := DB.AutoMigrate(
-		// --- Base tables ---
+	if err := db.AutoMigrate(
+		// ===== Core =====
 		&models.User{},
 		&models.CompanyProfile{},
 		&models.File{},
 		&models.Package{},
+		&models.CompanyPackageHistory{},
 
-		// --- Company-related & role-based tables ---
+		// ===== Auth / ACL =====
 		&models.Role{},
 		&models.Permission{},
 		&models.RolePermission{},
-		&models.CompanyPackageHistory{},
+		&models.CasbinRule{},
 
-		// --- Organization structure ---
+		// ===== HR Master =====
 		&models.Department{},
-		&models.JobVacancy{},
-		&models.Applicant{},
-
-		// --- Shift and Employee tables ---
-		&models.WorkDay{},
 		&models.Shift{},
+		&models.WorkDay{},
 		&models.ShiftWorkDay{},
 		&models.AttendanceRule{},
 		&models.RollingShiftRule{},
 		&models.RollingShiftPattern{},
+
+		// ===== Employee =====
 		&models.Employee{},
 		&models.ShiftAssignment{},
 
-		// --- Operational / transactional tables ---
+		// ===== Work Plan (PARENT DULU!) =====
 		&models.WorkPlan{},
 		&models.WorkTask{},
+
+		// ===== Relasi Work Plan (CHILD) =====
+		&models.WorkPlanDepartment{},
+		&models.WorkTaskAssignees{},
+
+		// ===== Attendance & Leave =====
 		&models.LeaveBalance{},
 		&models.WorkLeave{},
 		&models.Attendance{},
-		&models.LogAction{},
 
-		// --- Casbin / auth policies ---
-		&models.CasbinRule{},
+		// ==== Job Vacancies & Applicants =====
+		&models.JobVacancy{},
+		&models.Applicant{},
+
+		// ===== Log =====
+		&models.LogAction{},
 	); err != nil {
 		log.Fatalf("failed to migrate database: %v", err)
 	}
@@ -136,13 +144,12 @@ func DropAllTables(db *gorm.DB) error {
 		"company_profiles",
 		"files",
 		"packages",
+		"company_package_histories",
 		"roles",
 		"permissions",
 		"role_permissions",
-		"company_package_histories",
+		"casbin_rules",
 		"departments",
-		"job_vacancies",
-		"applicants",
 		"shifts",
 		"work_days",
 		"shift_work_days",
@@ -153,11 +160,14 @@ func DropAllTables(db *gorm.DB) error {
 		"shift_assignments",
 		"work_plans",
 		"work_tasks",
+		"work_plan_departments",
+		"work_task_assignees",
 		"leave_balances",
-		"work_leaves",
 		"attendances",
+		"work_leaves",
+		"job_vacancies",
+		"applicants",
 		"log_actions",
-		"casbin_rules",
 	}
 
 	fmt.Println("⚠️ Menghapus semua tabel...")

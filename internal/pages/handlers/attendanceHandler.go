@@ -21,76 +21,187 @@ func NewAttendanceHandler(attendanceService services.AttendanceServiceInterface)
 	}
 }
 
-// CreateAttendanceHandler godoc
-// @ID CreateAttendanceHandler
-// @Summary Create new attendance record
-// @Description Record a new employee attendance entry (check-in or check-out) for the authenticated user and company.
+// GetEmployeeActiveShiftHandler godoc
+// @ID GetEmployeeActiveShiftHandler
+// @Summary Get active shift for today
+// @Description Retrieves the currently active and valid shift assignment details for the authenticated employee based on the current date and assigned work days.
 // @Tags Attendance
 // @Security BearerToken
 // @Accept json
 // @Produce json
-// @Param request body dto.AttendanceRequest true "Attendance creation request payload"
-// @Success 200 {object} dto.AttendanceInfo "Attendance created successfully"
+// @Success 200 {object} dto.GetEmployeeShiftResponse "Successfully retrieved active shift details"
+// @Failure 200 {object} nil "No active shift found for today (Empty response)"
+// @Failure 400 {object} dto.Error "Invalid employee or company ID"
+// @Failure 401 {object} dto.Error "Unauthorized access"
+// @Failure 500 {object} dto.Error "Internal server error"
+// @Router /api/attendance/shift/active [get]
+func (h *AttendanceHandler) GetEmployeeActiveShiftHandler(c *gin.Context) {
+	
+	userIDStr := middleware.GetUserID(c)
+    userID, err := uuid.Parse(userIDStr)
+    if err != nil {
+		log.Printf("[ERROR] GetEmployeeActiveShiftHandler - invalid user ID: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{
+			Message: "Invalid user ID format",
+            Detail:  err.Error(),
+        })
+        return
+    }
+	
+	employeeIDStr := middleware.GetEmployeeID(c)
+    employeeID, err := uuid.Parse(employeeIDStr)
+    if err != nil {
+        log.Printf("[ERROR] GetEmployeeActiveShiftHandler - invalid employee ID: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{
+            Message: "Invalid employee ID format",
+            Detail:  err.Error(),
+        })
+        return
+    }
+	
+	companyProfileIDStr := middleware.GetCompanyProfileID(c)
+    companyProfileID, err := uuid.Parse(companyProfileIDStr)
+    if err != nil {
+        log.Printf("[ERROR] GetEmployeeActiveShiftHandler - invalid company profile ID: %v", err)
+        c.JSON(http.StatusBadRequest, dto.Error{
+            Message: "Invalid company profile ID format",
+            Detail:  err.Error(),
+        })
+        return
+    }
+    
+    resp, err := h.AttendanceService.GetEmployeeActiveShift(userID, employeeID, companyProfileID) 
+    if err != nil {
+        log.Printf("[ERROR] GetEmployeeActiveShiftHandler - failed to retrieve active shift: %v", err)
+        c.JSON(http.StatusInternalServerError, dto.Error{
+            Message: "Failed to retrieve active shift information",
+            Detail:  err.Error(),
+        })
+        return
+    }
+    if resp == nil {
+        log.Printf("[INFO] GetEmployeeActiveShiftHandler - No active shift found for employee ID: %s today", employeeID)
+        c.JSON(http.StatusOK, nil)
+        return
+    }
+
+    log.Printf("[INFO] GetEmployeeActiveShiftHandler - Active shift retrieved successfully for employee ID: %s", employeeID)
+    c.JSON(http.StatusOK, resp)
+}
+
+// CheckInHandler godoc
+// @ID CheckInHandler
+// @Summary Employee check-in
+// @Description Record a check-in for the authenticated employee
+// @Tags Attendance
+// @Security BearerToken
+// @Accept json
+// @Produce json
+// @Param request body dto.AttendanceRequest true "Attendance check-in request payload"
+// @Success 200 {object} dto.AttendanceInfo "Check-in successful"
 // @Failure 400 {object} dto.Error "Invalid user, employee, or company ID / malformed request payload"
 // @Failure 401 {object} dto.Error "Unauthorized access"
-// @Failure 500 {object} dto.Error "Failed to create attendance record"
-// @Router /api/attendance/create [post]
-func (h *AttendanceHandler) CreateAttendanceHandler(c *gin.Context) {
-	userIDStr := middleware.GetUserID(c)
-	employeeIDStr := middleware.GetEmployeeID(c)
-	companyProfileIDStr := middleware.GetCompanyProfileID(c)
-
+// @Failure 500 {object} dto.Error "Failed to record check-in"
+// @Router /api/attendance/checkin [post]
+func (h *AttendanceHandler) CheckInHandler(c *gin.Context) {
+	
 	var req dto.AttendanceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		log.Printf("[ERROR] CreateAttendanceHandler - invalid request: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid request payload",
-			Detail:  err.Error(),
-		})
+		log.Printf("[ERROR] CheckInHandler - invalid request payload: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid request payload", Detail: err.Error()})
 		return
 	}
-
+	
+	userIDStr := middleware.GetUserID(c)
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceHandler - invalid user ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid user ID",
-			Detail:  err.Error(),
-		})
+		log.Printf("[ERROR] CheckInHandler - invalid user ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid user ID", Detail: err.Error()})
 		return
 	}
 
+	employeeIDStr := middleware.GetEmployeeID(c)
 	employeeID, err := uuid.Parse(employeeIDStr)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceHandler - invalid employee ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid employee ID",
-			Detail:  err.Error(),
-		})
+		log.Printf("[ERROR] CheckInHandler - invalid employee ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid employee ID", Detail: err.Error()})
 		return
 	}
-
+	
+	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceHandler - invalid company profile ID: %v", err)
-		c.JSON(http.StatusBadRequest, dto.Error{
-			Message: "invalid company profile ID",
-			Detail:  err.Error(),
-		})
+		log.Printf("[ERROR] CheckInHandler - invalid company profile ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid company profile ID", Detail: err.Error()})
 		return
 	}
 
-	resp, err := h.AttendanceService.CreateAttendance(userID, employeeID, companyProfileID, req)
+	resp, err := h.AttendanceService.CheckInAttendance(userID, employeeID, companyProfileID, req)
 	if err != nil {
-		log.Printf("[ERROR] CreateAttendanceHandler - failed to create attendance: %v", err)
-		c.JSON(http.StatusInternalServerError, dto.Error{
-			Message: "failed to create attendance",
-			Detail:  err.Error(),
-		})
+		log.Printf("[ERROR] CheckInHandler - failed to check-in: %v", err)
+		c.JSON(http.StatusInternalServerError, dto.Error{Message: "failed to check-in", Detail: err.Error()})
 		return
 	}
 
-	log.Printf("[INFO] CreateAttendanceHandler - attendance record created successfully for employee ID: %s", employeeID)
+	log.Printf("[INFO] CheckInHandler - check-in successful for employee ID: %s", employeeID)
+	c.JSON(http.StatusOK, resp)
+}
+
+// CheckOutHandler godoc
+// @ID CheckOutHandler
+// @Summary Employee check-out
+// @Description Record a check-out for the authenticated employee
+// @Tags Attendance
+// @Security BearerToken
+// @Accept json
+// @Produce json
+// @Param request body dto.AttendanceRequest true "Attendance check-out request payload"
+// @Success 200 {object} dto.AttendanceInfo "Check-out successful"
+// @Failure 400 {object} dto.Error "Invalid user, employee, or company ID / malformed request payload"
+// @Failure 401 {object} dto.Error "Unauthorized access"
+// @Failure 500 {object} dto.Error "Failed to record check-out"
+// @Router /api/attendance/checkout [post]
+func (h *AttendanceHandler) CheckOutHandler(c *gin.Context) {
+	
+	var req dto.AttendanceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Printf("[ERROR] CheckOutHandler - invalid request payload: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid request payload", Detail: err.Error()})
+		return
+	}
+	
+	userIDStr := middleware.GetUserID(c)
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		log.Printf("[ERROR] CheckOutHandler - invalid user ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid user ID", Detail: err.Error()})
+		return
+	}
+
+	employeeIDStr := middleware.GetEmployeeID(c)
+	employeeID, err := uuid.Parse(employeeIDStr)
+	if err != nil {
+		log.Printf("[ERROR] CheckOutHandler - invalid employee ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid employee ID", Detail: err.Error()})
+		return
+	}
+
+	companyProfileIDStr := middleware.GetCompanyProfileID(c)
+	companyProfileID, err := uuid.Parse(companyProfileIDStr)
+	if err != nil {
+		log.Printf("[ERROR] CheckOutHandler - invalid company profile ID: %v", err)
+		c.JSON(http.StatusBadRequest, dto.Error{Message: "invalid company profile ID", Detail: err.Error()})
+		return
+	}
+
+	resp, err := h.AttendanceService.CheckOutAttendance(userID, employeeID, companyProfileID, req)
+	if err != nil {
+		log.Printf("[ERROR] CheckOutHandler - failed to check-out: %v", err)
+		c.JSON(http.StatusInternalServerError, dto.Error{Message: "failed to check-out", Detail: err.Error()})
+		return
+	}
+
+	log.Printf("[INFO] CheckOutHandler - check-out successful for employee ID: %s", employeeID)
 	c.JSON(http.StatusOK, resp)
 }
 
@@ -110,11 +221,8 @@ func (h *AttendanceHandler) CreateAttendanceHandler(c *gin.Context) {
 // @Failure 500 {object} dto.Error "Failed to fetch attendance history"
 // @Router /api/attendance/{employee_id}/history [get]
 func (h *AttendanceHandler) HistoryAttendanceHandler(c *gin.Context) {
+	
 	param := c.Param("employee_id")
-	ctx := c.Request.Context()
-	companyProfileIDStr := middleware.GetCompanyProfileID(c)
-	// userIDStr := middleware.GetUserID(c)
-
 	employeeID, err := uuid.Parse(param)
 	if err != nil {
 		log.Printf("[ERROR] HistoryAttendanceHandler - invalid employee ID: %v", err)
@@ -124,7 +232,8 @@ func (h *AttendanceHandler) HistoryAttendanceHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	companyProfileIDStr := middleware.GetCompanyProfileID(c)
 	companyProfileID, err := uuid.Parse(companyProfileIDStr)
 	if err != nil {
 		log.Printf("[ERROR] HistoryAttendanceHandler - invalid company profile ID: %v", err)
@@ -134,18 +243,9 @@ func (h *AttendanceHandler) HistoryAttendanceHandler(c *gin.Context) {
 		})
 		return
 	}
-
-	// userID, err := uuid.Parse(userIDStr)
-	// if err != nil {
-	// 	log.Printf("[ERROR] HistoryAttendanceHandler - invalid user ID: %v", err)
-	// 	c.JSON(http.StatusBadRequest, dto.Error{
-	// 		Message: "invalid user ID",
-	// 		Detail:  err.Error(),
-	// 	})
-	// 	return
-	// }
-
-	resp, err := h.AttendanceService.GetAttendanceHistory(ctx, companyProfileID, employeeID)
+	
+	ctx := c.Request.Context()
+	resp, err := h.AttendanceService.GetAttendanceHistory(ctx, employeeID,companyProfileID)
 	if err != nil {
 		log.Printf("[ERROR] HistoryAttendanceHandler - failed to fetch attendance history: %v", err)
 		c.JSON(http.StatusInternalServerError, dto.Error{

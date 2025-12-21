@@ -26,12 +26,11 @@ func SaveOTPToRedis(rdb *redis.Client, userID uuid.UUID, otp string) error {
         "attempts": 0,
     }).Err()
     if err != nil {
-        return fmt.Errorf("failed to save OTP: %w", err)
+        return fmt.Errorf("gagal menyimpan OTP: %w", err)
     }
 
-    // Set TTL 10 menit
     if err := rdb.Expire(ctx, key, 10*time.Minute).Err(); err != nil {
-        return fmt.Errorf("failed to set OTP expiry: %w", err)
+        return fmt.Errorf("gagal mengatur TTL: %w", err)
     }
 
     return nil
@@ -41,7 +40,7 @@ func GetOTP(client *redis.Client, userID string) (*OTPData, error) {
     key := "otp:" + userID
     data, err := client.HGetAll(context.Background(), key).Result()
     if err != nil || len(data) == 0 {
-        return nil, errors.New("otp not found")
+        return nil, errors.New("otp tidak ditemukan")
     }
     attempts, _ := strconv.Atoi(data["attempts"])
     return &OTPData{

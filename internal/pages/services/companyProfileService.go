@@ -45,17 +45,6 @@ func NewCompanyProfileService(db *gorm.DB, cfg *config.Config) CompanyProfileSer
 	}
 }
 
-// func generateMinioPublicURL(objectPath string) string {
-// 	if objectPath == "" {
-// 		return ""
-// 	}
-// 	return fmt.Sprintf("%s/%s/%s",
-// 		config.Cfg.MinioPublicURL,
-// 		config.Cfg.MinioBucket,
-// 		objectPath,
-// 	)
-// }
-
 func (s *CompanyProfileService) GetCompanyForUser(ctx context.Context, user *models.User) (dto.CompanyInfo, error) {
 	var ci dto.CompanyInfo
 
@@ -71,7 +60,7 @@ func (s *CompanyProfileService) GetCompanyForUser(ctx context.Context, user *mod
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ci, nil
 		}
-		return ci, fmt.Errorf("failed fetch company: %w", err)
+		return ci, fmt.Errorf("gagal mengambil data perusahaan: %w", err)
 	}
 
 	var startDate, endDate string

@@ -51,7 +51,6 @@ func (s *CompleteProfileService) CompleteProfile(userID uuid.UUID, req dto.Compl
 			return fmt.Errorf("failed seed work days: %w", err)
 		}
 
-		// assign ke user
 		user.CompanyProfileID = &company.ID
 		user.NeedsProfile = false
 		if err := tx.Save(&user).Error; err != nil {

@@ -24,7 +24,6 @@ type WorkDayData struct {
 
 type ShiftInfo struct {
 	ID               string          `json:"id"`
-	CompanyProfileID string          `json:"companyProfileId"`
 	ShiftName        string          `json:"shiftName"`
 	WorkDays         []WorkDaySimple `json:"workDays"`
 	DateStart        string          `json:"dateStart"`
@@ -34,9 +33,6 @@ type ShiftInfo struct {
 
 	IsNightShift bool `json:"isNightShift"`
 	IsActive     bool `json:"isActive"`
-
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
 }
 
 type DataShift struct {

@@ -36,18 +36,11 @@ func NewAssignShiftHandler(assignShiftService services.AssignShiftServiceInterfa
 // @Failure 500 {object} dto.Error "Internal server error"
 // @Router /api/shift/assign-shift [post]
 func (h *AssignShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
-	var req dto.AssignShiftRequest
-
-	ctx := c.Request.Context()
-
-	userIDStr := middleware.GetUserID(c)
-	companyIDStr := middleware.GetCompanyProfileID(c)
-
 	ipAddress := c.ClientIP()
 	if ipAddress == "" {
 		ipAddress = "unknown"
-	}
-
+	}	
+	userIDStr := middleware.GetUserID(c)
 	userID, err := uuid.Parse(userIDStr)
 	if err != nil {
 		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid user ID: %v", err)
@@ -57,7 +50,7 @@ func (h *AssignShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	companyIDStr := middleware.GetCompanyProfileID(c)
 	companyProfileID, err := uuid.Parse(companyIDStr)
 	if err != nil {
 		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid company ID: %v", err)
@@ -67,7 +60,8 @@ func (h *AssignShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	ctx := c.Request.Context()
+	var req dto.AssignShiftRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		log.Printf("[ERROR] AssignShiftToEmployeesHandler - invalid request payload: %v", err)
 		c.JSON(http.StatusBadRequest, dto.Error{
@@ -76,7 +70,6 @@ func (h *AssignShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
 		})
 		return
 	}
-
 	if len(req.EmployeeIDs) == 0 {
 		log.Println("[ERROR] AssignShiftToEmployeesHandler - employeeIds cannot be empty")
 		c.JSON(http.StatusBadRequest, dto.Error{
@@ -85,7 +78,6 @@ func (h *AssignShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
 		})
 		return
 	}
-
 	resp, err := h.AssignShiftService.AssignShiftToEmployees(ctx, userID, companyProfileID, req, ipAddress)
 	if err != nil {
 		log.Printf("[ERROR] AssignShiftToEmployeesHandler - failed to assign shift: %v", err)
@@ -95,7 +87,6 @@ func (h *AssignShiftHandler) AssignShiftToEmployeesHandler(c *gin.Context) {
 		})
 		return
 	}
-
 	log.Printf("[INFO] AssignShiftToEmployeesHandler - assigned shift '%s' to %d employees (userID: %s, companyID: %s)", req.ShiftID, len(req.EmployeeIDs), userIDStr, companyIDStr)
 	c.JSON(http.StatusOK, resp)
 }

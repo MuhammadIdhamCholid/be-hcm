@@ -20,6 +20,7 @@ type AssignShiftInfo struct {
 	ID              string `json:"id"`
 	EmployeeID      string `json:"employeeId"`
 	ShiftID         string `json:"shiftId"`
+	IDCardNumber  string `json:"idCardNumber"`
 	EmployeeName    string `json:"employeeName"`
 	EmployeePicture string `json:"employeePicture"`
 

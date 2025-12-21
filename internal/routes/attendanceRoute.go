@@ -19,8 +19,8 @@ func AttendanceRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB
 
 	attendance := r.Group("/attendance")
 	attendance.Use(
-		middleware.JwtAuthMiddleware(), 
-		middleware.CheckProfileMiddleware(db), 
+		middleware.JwtAuthMiddleware(),
+		middleware.CheckProfileMiddleware(db),
 	)
 	{
 		// ATTENDANCE MANAGEMENT
@@ -30,41 +30,28 @@ func AttendanceRoutes(r *gin.RouterGroup, enforcer *casbin.Enforcer, db *gorm.DB
 			WithPermission("attendance-management", "read"),
 			middleware.CasbinMiddleware(enforcer),
 		)
-		// attendance.GET(
-		// 	"/detail/:attendance_id",
-		// 	attendanceManagementHandler.GetAttendanceDetailHandler,
-		// 	WithPermission("attendance-management", "read"),
-		// )
-		// attendance.GET(
-		// 	"/search",
-		// 	attendanceManagementHandler.SearchAttendanceHandler,
-		// 	WithPermission("attendance-management", "read"),
-		// 	middleware.CasbinMiddleware(enforcer),
-		// )
-		// attendance.GET(
-		// 	"/filter-month",
-		// 	attendanceManagementHandler.FilterAttendanceByMonthHandler,
-		// 	WithPermission("attendance-management", "read"),
-		// 	middleware.CasbinMiddleware(enforcer),
-		// )
-		// attendance.GET(
-		// 	"/download",
-		// 	attendanceManagementHandler.DownloadAttendancesHandler,
-		// 	WithPermission("attendance-management", "read"),
-		// 	middleware.CasbinMiddleware(enforcer),
-		// )
-
 		// ATTENDANCE
 		attendance.POST(
-			"/create",
-			attendanceHandler.CreateAttendanceHandler,
+			"/check-in",
+			attendanceHandler.CheckInHandler,
 			WithPermission("attendance", "create"),
-			// middleware.AttendanceRuleMiddleware(db),
+			middleware.CasbinMiddleware(enforcer),
+		)
+		attendance.POST(
+			"/check-out",
+			attendanceHandler.CheckOutHandler,
+			WithPermission("attendance", "create"),
 			middleware.CasbinMiddleware(enforcer),
 		)
 		attendance.GET(
 			"/:employee_id/history",
 			attendanceHandler.HistoryAttendanceHandler,
+			WithPermission("attendance", "read"),
+			middleware.CasbinMiddleware(enforcer),
+		)
+		attendance.GET(
+			"/shift/active",
+			attendanceHandler.GetEmployeeActiveShiftHandler,
 			WithPermission("attendance", "read"),
 			middleware.CasbinMiddleware(enforcer),
 		)

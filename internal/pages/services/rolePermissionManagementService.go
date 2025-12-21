@@ -60,7 +60,7 @@ func (s *RoleAndPermissionService) GetPermissionsForUser(ctx context.Context, us
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return []dto.PermissionInfo{}, nil
 		}
-		return nil, fmt.Errorf("failed fetching role: %w", err)
+		return nil, fmt.Errorf("gagal mengambil data role: %w", err)
 	}
 
 	perms := make([]dto.PermissionInfo, 0, len(role.Permissions))

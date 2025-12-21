@@ -83,17 +83,17 @@ func SendOTPToEmail(email string) (string, error) {
 
 	otp, err := GenerateOTP(6)
 	if err != nil {
-		return "", fmt.Errorf("failed generate otp: %w", err)
+		return "", fmt.Errorf("gagal generate otp: %w", err)
 	}
 
 	key := fmt.Sprintf("otp:%s", email)
 	if err := database.RedisClient.Set(ctx, key, otp, otpTTL).Err(); err != nil {
-		return "", fmt.Errorf("failed store otp: %w", err)
+		return "", fmt.Errorf("gagal simpan otp: %w", err)
 	}
 
 	tmpl, err := template.ParseFiles("internal/template/otp.html")
 	if err != nil {
-		return "", fmt.Errorf("failed load otp template: %w", err)
+		return "", fmt.Errorf("gagal parse otp template: %w", err)
 	}
 
 	data := struct {
@@ -108,14 +108,14 @@ func SendOTPToEmail(email string) (string, error) {
 
 	var body bytes.Buffer
 	if err := tmpl.Execute(&body, data); err != nil {
-		return "", fmt.Errorf("failed execute otp template: %w", err)
+		return "", fmt.Errorf("gagal eksekusi otp template: %w", err)
 	}
 
 	subject := "Kode OTP Verifikasi Anda"
 
 	if err := SendEmail(email, subject, body.String()); err != nil {
 		_ = database.RedisClient.Del(ctx, key).Err()
-		return "", fmt.Errorf("failed to send otp email: %w", err)
+		return "", fmt.Errorf("gagal mengirim email otp: %w", err)
 	}
 
 	return otp, nil

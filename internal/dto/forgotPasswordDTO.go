@@ -7,6 +7,11 @@ type ForgotPasswordRequest struct {
 	Email string `json:"email" binding:"required,email" example:"jono@example.com"`
 }
 
+type VerifyOTPPasswordResponse struct {
+	Message    string `json:"message" example:"OTP verified successfully"`
+	ResetToken string `json:"resetToken" example:"jwt-token-for-reset-password"`
+}
+
 type ForgotPasswordResponse struct {
 	UserID  uuid.UUID `json:"userId" example:"1dsdajsnfaksjdkasd-asdkajnd1skdfakdjnf"`
 	Message string    `json:"message" example:"OTP has been sent to your email"`

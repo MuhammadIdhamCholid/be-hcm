@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
 	"humadify/internal/utils"
@@ -34,20 +35,17 @@ func NewAssignShiftService(db *gorm.DB) AssignShiftServiceInterface {
 func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID, companyProfileID uuid.UUID, req dto.AssignShiftRequest, ipAddress string) (*dto.AssignShiftData, error) {
 
 	now := time.Now()
-
 	result := dto.AssignShiftData{
 		Data: []dto.AssignShiftInfo{},
 	}
 
 	txErr := s.DB.Transaction(func(tx *gorm.DB) error {
 
-		// Parse shift ID
 		shiftID, err := uuid.Parse(req.ShiftID)
 		if err != nil {
 			return fmt.Errorf("invalid shift ID: %w", err)
 		}
 
-		// Check shift exists
 		var shift models.Shift
 		if err := tx.Where("id = ? AND company_profile_id = ?", shiftID, companyProfileID).
 			First(&shift).Error; err != nil {
@@ -58,7 +56,6 @@ func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID,
 			return err
 		}
 
-		// Parse employees
 		empIDs := make([]uuid.UUID, 0, len(req.EmployeeIDs))
 		for _, idStr := range req.EmployeeIDs {
 			id, err := uuid.Parse(idStr)
@@ -68,7 +65,6 @@ func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID,
 			empIDs = append(empIDs, id)
 		}
 
-		// Fetch employees
 		var employees []models.Employee
 		if err := tx.
 			Where("id IN (?) AND company_profile_id = ?", empIDs, companyProfileID).
@@ -81,15 +77,13 @@ func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID,
 			return fmt.Errorf("no employees found")
 		}
 
-		// Assign only (no switching)
 		for _, emp := range employees {
-
 			newAssign := models.ShiftAssignment{
 				ID:               uuid.New(),
 				EmployeeID:       emp.ID,
 				ShiftID:          shift.ID,
 				CompanyProfileID: companyProfileID,
-				IsActive:         true, // tetap true sebagai assignment baru
+				IsActive:         true,
 				CreatedAt:        now,
 				UpdatedAt:        now,
 			}
@@ -98,7 +92,6 @@ func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID,
 				return fmt.Errorf("failed to create assignment for %s: %w", emp.FullName, err)
 			}
 
-			// Picture URL (optional)
 			pictureURL := ""
 			if emp.Picture != nil {
 				if url, err := utils.GeneratePresignedURL(ctx, *emp.Picture, 15*time.Minute); err == nil {
@@ -106,11 +99,11 @@ func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID,
 				}
 			}
 
-			// Map to DTO
 			result.Data = append(result.Data, dto.AssignShiftInfo{
 				ID:              newAssign.ID.String(),
 				EmployeeID:      emp.ID.String(),
 				ShiftID:         shift.ID.String(),
+				IDCardNumber:    helpers.DerefString(emp.IDCardNumber),
 				EmployeeName:    emp.FullName,
 				EmployeePicture: pictureURL,
 				ShiftName:       shift.ShiftName,
@@ -118,7 +111,6 @@ func (s *AssignShiftService) AssignShiftToEmployees(ctx context.Context, userID,
 			})
 		}
 
-		// Log
 		if err := utils.LogAction(
 			tx,
 			userID,
@@ -149,7 +141,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 
 	txErr := s.DB.Transaction(func(tx *gorm.DB) error {
 
-		// Parse IDs
 		fromShiftID, err := uuid.Parse(req.FromShiftID)
 		if err != nil {
 			return fmt.Errorf("invalid fromShiftID: %w", err)
@@ -164,7 +155,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 			return fmt.Errorf("fromShiftID and toShiftID cannot be the same")
 		}
 
-		// Validate shifts
 		var fromShift, toShift models.Shift
 
 		if err := tx.Where("id = ? AND company_profile_id = ?", fromShiftID, companyProfileID).
@@ -177,7 +167,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 			return fmt.Errorf("target shift not found")
 		}
 
-		// Parse employee IDs
 		empIDs := make([]uuid.UUID, 0, len(req.EmployeeIDs))
 		for _, idStr := range req.EmployeeIDs {
 			id, err := uuid.Parse(idStr)
@@ -187,7 +176,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 			empIDs = append(empIDs, id)
 		}
 
-		// Fetch employees
 		var employees []models.Employee
 		if err := tx.
 			Where("id IN (?) AND company_profile_id = ?", empIDs, companyProfileID).
@@ -200,10 +188,8 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 			return fmt.Errorf("no employees found")
 		}
 
-		// Process switching
 		for _, emp := range employees {
 
-			// Pastikan employee memang berasal dari fromShiftID
 			var activeOldAssign models.ShiftAssignment
 			err := tx.
 				Where(`employee_id = ? AND company_profile_id = ? AND shift_id = ? AND is_active = TRUE`,
@@ -217,7 +203,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 				return err
 			}
 
-			// Nonaktifkan assignment lama
 			if err := tx.Model(&models.ShiftAssignment{}).
 				Where(`id = ?`, activeOldAssign.ID).
 				Updates(map[string]any{
@@ -228,7 +213,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 				return fmt.Errorf("failed to deactivate old shift for %s: %w", emp.FullName, err)
 			}
 
-			// Create new assignment with ToShiftID
 			newAssign := models.ShiftAssignment{
 				ID:               uuid.New(),
 				EmployeeID:       emp.ID,
@@ -243,7 +227,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 				return fmt.Errorf("failed to assign new shift for %s: %w", emp.FullName, err)
 			}
 
-			// Update employee.shift_id (optional)
 			if err := tx.Model(&models.Employee{}).
 				Where("id = ?", emp.ID).
 				Update("shift_id", toShiftID).Error; err != nil {
@@ -251,7 +234,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 				return fmt.Errorf("failed to update employee shift for %s: %w", emp.FullName, err)
 			}
 
-			// Picture URL
 			pictureURL := ""
 			if emp.Picture != nil {
 				if url, err := utils.GeneratePresignedURL(ctx, *emp.Picture, 15*time.Minute); err == nil {
@@ -259,11 +241,11 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 				}
 			}
 
-			// Output DTO
 			result.Data = append(result.Data, dto.AssignShiftInfo{
 				ID:              newAssign.ID.String(),
 				EmployeeID:      emp.ID.String(),
 				ShiftID:         toShiftID.String(),
+				IDCardNumber:    helpers.DerefString(emp.IDCardNumber),
 				EmployeeName:    emp.FullName,
 				EmployeePicture: pictureURL,
 				ShiftName:       toShift.ShiftName,
@@ -271,7 +253,6 @@ func (s *AssignShiftService) SwitchShiftForEmployees(ctx context.Context, userID
 			})
 		}
 
-		// Logging
 		if err := utils.LogAction(
 			tx,
 			userID,
@@ -307,7 +288,6 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 
 	txErr := s.DB.Transaction(func(tx *gorm.DB) error {
 
-		// Parse employee IDs
 		empIDs := make([]uuid.UUID, 0, len(req.EmployeeIDs))
 		for _, idStr := range req.EmployeeIDs {
 			id, err := uuid.Parse(idStr)
@@ -317,7 +297,6 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 			empIDs = append(empIDs, id)
 		}
 
-		// Fetch employees
 		var employees []models.Employee
 		if err := tx.Where("id IN ? AND company_profile_id = ?", empIDs, companyProfileID).
 			Find(&employees).Error; err != nil {
@@ -331,7 +310,6 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 
 		for _, emp := range employees {
 
-			// Fetch active shift assignment with preload shift
 			var active models.ShiftAssignment
 			err := tx.
 				Preload("Shift").
@@ -339,11 +317,11 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 					emp.ID, companyProfileID).
 				First(&active).Error
 
-			// No active shift → return info entry
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				result.Data = append(result.Data, dto.AssignShiftInfo{
 					ID:           "",
 					EmployeeID:   emp.ID.String(),
+					IDCardNumber: helpers.DerefString(emp.IDCardNumber),
 					EmployeeName: emp.FullName,
 					ShiftName:    "",
 					IsActive:     false,
@@ -355,19 +333,16 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 				return fmt.Errorf("failed to fetch active shift for %s: %w", emp.FullName, err)
 			}
 
-			// Deactivate assignment
 			if err := tx.Model(&models.ShiftAssignment{}).
 				Where("id = ?", active.ID).
 				Updates(map[string]any{
 					"is_active":  false,
-					"end_date":   now,
 					"updated_at": now,
 				}).Error; err != nil {
 
 				return fmt.Errorf("failed to deactivate shift for %s: %w", emp.FullName, err)
 			}
 
-			// Clear employee shift field
 			if err := tx.Model(&models.Employee{}).
 				Where("id = ?", emp.ID).
 				Update("shift_id", nil).Error; err != nil {
@@ -375,7 +350,6 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 				return fmt.Errorf("failed to clear shift for %s: %w", emp.FullName, err)
 			}
 
-			// Picture URL
 			pictureURL := ""
 			if emp.Picture != nil {
 				if url, err := utils.GeneratePresignedURL(ctx, *emp.Picture, 15*time.Minute); err == nil {
@@ -383,7 +357,6 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 				}
 			}
 
-			// Build DTO safely
 			shiftName := ""
 			shiftID := ""
 			if active.Shift != nil {
@@ -395,6 +368,7 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 				ID:              active.ID.String(),
 				EmployeeID:      emp.ID.String(),
 				ShiftID:         shiftID,
+				IDCardNumber:    helpers.DerefString(emp.IDCardNumber),
 				EmployeeName:    emp.FullName,
 				EmployeePicture: pictureURL,
 				ShiftName:       shiftName,
@@ -402,7 +376,6 @@ func (s *AssignShiftService) RemoveEmployeeFromShift(ctx context.Context, userID
 			})
 		}
 
-		// Logging
 		if err := utils.LogAction(
 			tx,
 			userID,
@@ -429,8 +402,8 @@ func (s *AssignShiftService) GetAllShiftAssignments(ctx context.Context, company
 	result := dto.AssignShiftData{
 		Data: []dto.AssignShiftInfo{},
 	}
-
 	var assignments []models.ShiftAssignment
+	var total int64
 
 	err := s.DB.
 		Preload("Employee").
@@ -443,7 +416,6 @@ func (s *AssignShiftService) GetAllShiftAssignments(ctx context.Context, company
 		return nil, fmt.Errorf("failed to fetch shift assignments: %w", err)
 	}
 
-	var total int64
 	s.DB.Model(&models.ShiftAssignment{}).
 		Where("company_profile_id = ?", companyProfileID).
 		Count(&total)
@@ -461,6 +433,7 @@ func (s *AssignShiftService) GetAllShiftAssignments(ctx context.Context, company
 			ID:              a.ID.String(),
 			EmployeeID:      a.EmployeeID.String(),
 			ShiftID:         a.ShiftID.String(),
+			IDCardNumber:    helpers.DerefString(a.Employee.IDCardNumber),
 			EmployeeName:    a.Employee.FullName,
 			EmployeePicture: pictureURL,
 			ShiftName:       a.Shift.ShiftName,

@@ -6,9 +6,6 @@ import (
 	"humadify/internal/pages/services"
 	"log"
 	"net/http"
-	// "strconv"
-	// "time"
-
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -37,7 +34,6 @@ func NewAttendanceManagementHandler(attendanceManagementService services.Attenda
 // @Failure 500 {object} dto.Error "Failed to fetch attendance records"
 // @Router /api/attendance/data [get]
 func (h *AttendanceManagementHandler) DataAttendanceHandler(c *gin.Context) {
-	ctx := c.Request.Context()
 	companyIDStr := middleware.GetCompanyProfileID(c)
 	companyID, err := uuid.Parse(companyIDStr)
 	if err != nil {
@@ -48,7 +44,8 @@ func (h *AttendanceManagementHandler) DataAttendanceHandler(c *gin.Context) {
 		})
 		return
 	}
-
+	
+	ctx := c.Request.Context()
 	resp, err := h.AttendanceManagementService.DataAttendance(ctx, companyID)
 	if err != nil {
 		log.Printf("[ERROR] DataAttendanceHandler - failed to fetch attendance records: %v", err)
@@ -60,11 +57,7 @@ func (h *AttendanceManagementHandler) DataAttendanceHandler(c *gin.Context) {
 	}
 
 	log.Printf("[INFO] DataAttendanceHandler - fetched %d attendance records for company %s", resp.Count, companyID)
-
-	c.JSON(http.StatusOK, dto.DataAttendance{
-		Count: resp.Count,
-		Data:  resp.Data,
-	})
+	c.JSON(http.StatusOK, resp)
 }
 
 // // SearchAttendanceHandler godoc

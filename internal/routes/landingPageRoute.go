@@ -23,7 +23,7 @@ func LandingPageRoutes(r *gin.RouterGroup) {
 			landingPageHandler.DetailJobVacancyHandler,
 		)
 		landingPage.POST(
-			"/create-applicant/:company_id/:job_vacancy_id",
+			"/create-applicant/:company_profile_id/:job_vacancy_id",
 			landingPageHandler.CreateApplicantHandler,
 		)
 	}

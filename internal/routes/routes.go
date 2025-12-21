@@ -28,7 +28,7 @@ func SetupRouter(db *gorm.DB, enforcer *casbin.Enforcer) *gin.Engine {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"https://humadify.oemahsolution.com","http://192.168.100.9:5173", "https://192.168.100.17:5173", "https://192.168.100.102"},
+		AllowOrigins:     []string{"https://humadify.oemahsolution.com","http://192.168.100.9:5173", "https://192.168.100.17:5173", "https://192.168.100.102", "http://localhost:5173"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},

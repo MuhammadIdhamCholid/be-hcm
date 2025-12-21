@@ -13,15 +13,11 @@ type Shift struct {
 
 	ShiftName string `gorm:"type:varchar(255);not null" json:"shiftName"`
 
-	// removed WorkDayID/WorkDay single relation
-	// many-to-many relation:
 	WorkDays []WorkDay `gorm:"many2many:shift_work_days"`
 	
-	// masa berlaku shift
 	DateStart time.Time `gorm:"not null" json:"dateStart"`
 	DateEnd   time.Time `gorm:"not null" json:"dateEnd"`
 
-	// waktu mulai shift
 	ShiftStartTime time.Time `gorm:"not null" json:"shiftStartTime"`
 	ShiftEndTime   time.Time `gorm:"not null" json:"shiftEndTime"`
 
@@ -39,13 +35,11 @@ type WorkDay struct {
 	CompanyProfileID uuid.UUID       `gorm:"type:uuid;not null;index" json:"companyProfileId"`
 	CompanyProfile   *CompanyProfile `gorm:"foreignKey:CompanyProfileID;constraint:OnUpdate:CASCADE,OnDelete:CASCADE" json:"companyProfile,omitempty"`
 
-	// Example: "Senin", "Selasa", "Rabu" ...
 	Name string `gorm:"type:varchar(100);not null" json:"name"`
 
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
-	// reverse relation (optional)
 	Shifts []Shift `gorm:"many2many:shift_work_days" json:"-"`
 }
 

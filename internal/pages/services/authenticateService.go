@@ -28,24 +28,31 @@ type AuthServiceInterface interface {
 }
 
 type AuthService struct {
-	PermissionForUser  RolePermissionServiceInterface
-	CompanyInfoForUser CompanyProfileServiceInterface
-	FirebaseClient     *auth.Client
-	RedisClient        *redis.Client
-	DB                 *gorm.DB
+	PermissionForUser   RolePermissionServiceInterface
+	CompanyInfoForUser  CompanyProfileServiceInterface
+	FirebaseClient      *auth.Client
+	RedisClient         *redis.Client
+	DB                  *gorm.DB
+	DefaultUserPassword string
 }
 
-func NewAuthService(permissionForUser RolePermissionServiceInterface, companyInfoForUser CompanyProfileServiceInterface, rc *redis.Client, fc *auth.Client, db *gorm.DB) AuthServiceInterface {
+func NewAuthService(
+	permissionForUser RolePermissionServiceInterface,
+	companyInfoForUser CompanyProfileServiceInterface,
+	rc *redis.Client,
+	fc *auth.Client,
+	db *gorm.DB,
+	defaultPass string,
+) AuthServiceInterface {
 	return &AuthService{
-		PermissionForUser:  permissionForUser,
-		CompanyInfoForUser: companyInfoForUser,
-		RedisClient:        rc,
-		FirebaseClient:     fc,
-		DB:                 db,
+		PermissionForUser:   permissionForUser,
+		CompanyInfoForUser:  companyInfoForUser,
+		RedisClient:         rc,
+		FirebaseClient:      fc,
+		DB:                  db,
+		DefaultUserPassword: defaultPass,
 	}
 }
-
-const DefaultPassword = "passwordhcmosi"
 
 func (s *AuthService) VerifyFirebaseIDToken(idToken string) (*auth.Token, error) {
 	ctx := context.Background()
@@ -55,101 +62,6 @@ func (s *AuthService) VerifyFirebaseIDToken(idToken string) (*auth.Token, error)
 	}
 	return token, nil
 }
-
-// func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse, error) {
-// 	ctx := context.Background()
-
-// 	fbToken, err := s.VerifyFirebaseIDToken(idToken)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("invalid firebase token: %w", err)
-// 	}
-
-// 	email, ok := fbToken.Claims["email"].(string)
-// 	if !ok || email == "" {
-// 		return nil, errors.New("email tidak ditemukan di firebase token")
-// 	}
-// 	email = strings.ToLower(email)
-
-// 	var user models.User
-// 	result := s.DB.WithContext(ctx).
-// 		Where("email = ?", email).
-// 		Preload("Employees.Role").
-// 		First(&user)
-
-// 	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
-
-// 		err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-// 			user = models.User{
-// 				Email:           email,
-// 				Password:        DefaultPassword,
-// 				PasswordDefault: DefaultPassword,
-// 				IsVerified:      false, // ⬅ user baru belum verified
-// 				NeedsProfile:    true,  // ⬅ user baru wajib lengkapi profile
-// 			}
-
-// 			if err := tx.Create(&user).Error; err != nil {
-// 				return fmt.Errorf("failed create user: %w", err)
-// 			}
-// 			return nil
-// 		})
-
-// 		if err != nil {
-// 			return nil, err
-// 		}
-
-// 	} else if result.Error != nil {
-// 		return nil, fmt.Errorf("failed fetch user: %w", result.Error)
-// 	}
-
-// 	otp, err := utils.SendOTPToEmail(user.Email)
-// 	fmt.Println("otp", otp, "userID", user.ID.String())
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed send otp: %w", err)
-// 	}
-
-// 	if err := utils.SaveOTPToRedis(database.RedisClient, user.ID, otp); err != nil {
-// 		return nil, fmt.Errorf("failed save otp redis: %w", err)
-// 	}
-
-// 	_ = utils.LogAction(s.DB, user.ID, uuid.Nil, "OAuth Login Requested", ipAddress)
-
-// 	var roleName, fullName string
-
-// 	if len(user.Employees) > 0 {
-// 		e := user.Employees[0]
-// 		fullName = e.FullName
-// 		if e.Role != nil {
-// 			roleName = e.Role.Name
-// 		}
-// 	}
-
-// 	perms, err := s.PermissionForUser.GetPermissionsForUser(ctx, &user)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed get permissions: %w", err)
-// 	}
-
-// 	companyInfo, err := s.CompanyInfoForUser.GetCompanyForUser(ctx, &user)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed fetch company info: %w", err)
-// 	}
-
-// 	return &dto.AuthResponse{
-// 		AccessToken:  "",
-// 		RefreshToken: "",
-// 		OtpRequest:   true,
-// 		NeedsProfile: user.NeedsProfile,
-// 		UserInfo: dto.UserInfo{
-// 			ID:         user.ID.String(),
-// 			EmployeeID: user.Employees[0].ID.String(),
-// 			Name:       fullName,
-// 			Email:      user.Email,
-// 			Role:       roleName,
-// 			Permission: perms,
-// 			Verified:   user.IsVerified,
-// 		},
-// 		CompanyInfo: companyInfo,
-// 	}, nil
-// }
 
 func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse, error) {
 	ctx := context.Background()
@@ -169,17 +81,15 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 	result := s.DB.WithContext(ctx).
 		Where("email = ?", email).
 		Preload("Employees.Role").
+		Preload("Employees.Shift").
 		Find(&user)
 
-	// =======================
-	// HANDLE USER NOT FOUND
-	// =======================
 	if errors.Is(result.Error, gorm.ErrRecordNotFound) || user.ID == uuid.Nil {
 		err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			user = models.User{
 				Email:           email,
-				Password:        DefaultPassword,
-				PasswordDefault: DefaultPassword,
+				Password:        s.DefaultUserPassword,
+				PasswordDefault: s.DefaultUserPassword,
 				IsVerified:      false,
 				NeedsProfile:    true,
 			}
@@ -197,9 +107,6 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 		return nil, fmt.Errorf("failed fetch user: %w", result.Error)
 	}
 
-	// =====================
-	// SEND OTP
-	// =====================
 	otp, err := utils.SendOTPToEmail(user.Email)
 	if err != nil {
 		return nil, fmt.Errorf("failed send otp: %w", err)
@@ -211,9 +118,6 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 
 	_ = utils.LogAction(s.DB, user.ID, uuid.Nil, "OAuth Login Requested", ipAddress)
 
-	// =========================
-	// EXTRACT EMPLOYEE INFO
-	// =========================
 	var (
 		employeeID string
 		roleName   string
@@ -222,22 +126,21 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 
 	if len(user.Employees) > 0 {
 		e := user.Employees[0]
+
 		employeeID = e.ID.String()
 		fullName = e.FullName
 
 		if e.Role != nil {
 			roleName = e.Role.Name
+		} else {
+			roleName = ""
 		}
 	} else {
-		// Tidak ada employee -> kosong saja
 		employeeID = ""
 		fullName = ""
 		roleName = ""
 	}
 
-	// =========================
-	// PERMISSIONS & COMPANY
-	// =========================
 	perms, err := s.PermissionForUser.GetPermissionsForUser(ctx, &user)
 	if err != nil {
 		return nil, fmt.Errorf("failed get permissions: %w", err)
@@ -248,9 +151,6 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 		return nil, fmt.Errorf("failed fetch company info: %w", err)
 	}
 
-	// =========================
-	// FINAL RESPONSE
-	// =========================
 	return &dto.AuthResponse{
 		AccessToken:  "",
 		RefreshToken: "",
@@ -258,7 +158,7 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 		NeedsProfile: user.NeedsProfile,
 		UserInfo: dto.UserInfo{
 			ID:         user.ID.String(),
-			EmployeeID: employeeID, // ⬅ aman
+			EmployeeID: employeeID,
 			Name:       fullName,
 			Email:      user.Email,
 			Role:       roleName,
@@ -269,83 +169,6 @@ func (s *AuthService) HandleOAuth(idToken, ipAddress string) (*dto.AuthResponse,
 	}, nil
 }
 
-
-// func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.AuthResponse, error) {
-// 	ctx := context.Background()
-
-// 	var user models.User
-
-// 	err := s.DB.WithContext(ctx).
-// 		Where("email = ?", strings.ToLower(req.Email)).
-// 		Preload("Employees.Role").
-// 		First(&user).Error
-
-// 	if errors.Is(err, gorm.ErrRecordNotFound) {
-// 		return nil, errors.New("email atau password salah")
-// 	}
-
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed fetch user: %w", err)
-// 	}
-
-// 	isMatch := req.Password == user.Password || req.Password == user.PasswordDefault
-// 	if !isMatch {
-// 		return nil, errors.New("email atau password tidak sesuai")
-// 	}
-
-// 	otp, err := utils.SendOTPToEmail(user.Email)
-// 	fmt.Println("otp", otp, "userID", user.ID.String())
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed send otp: %w", err)
-// 	}
-
-// 	if err := utils.SaveOTPToRedis(database.RedisClient, user.ID, otp); err != nil {
-// 		return nil, fmt.Errorf("failed save otp redis: %w", err)
-// 	}
-
-// 	_ = utils.LogAction(s.DB, user.ID, uuid.Nil, "Manual Login Requested", ipAddress)
-
-// 	var fullName, roleName string
-// 	var perms []dto.PermissionInfo
-
-// 	if len(user.Employees) > 0 {
-// 		emp := user.Employees[0]
-// 		fullName = emp.FullName
-
-// 		if emp.Role != nil {
-// 			roleName = emp.Role.Name
-
-// 			// permissions hanya untuk user yang punya role
-// 			perms, err = s.PermissionForUser.GetPermissionsForUser(ctx, &user)
-// 			if err != nil {
-// 				return nil, fmt.Errorf("failed get permissions: %w", err)
-// 			}
-// 		}
-// 	}
-
-// 	companyInfo, err := s.CompanyInfoForUser.GetCompanyForUser(ctx, &user)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed fetch company info: %w", err)
-// 	}
-
-// 	return &dto.AuthResponse{
-// 		AccessToken:  "",
-// 		RefreshToken: "",
-// 		OtpRequest:   true,
-// 		NeedsProfile: user.NeedsProfile,
-// 		UserInfo: dto.UserInfo{
-// 			ID:         user.ID.String(),
-// 			EmployeeID: user.Employees[0].ID.String(),
-// 			Name:       fullName,
-// 			Email:      user.Email,
-// 			Role:       roleName,
-// 			Permission: perms,
-// 			Verified:   user.IsVerified,
-// 		},
-// 		CompanyInfo: companyInfo,
-// 	}, nil
-// }
-
 func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.AuthResponse, error) {
 	ctx := context.Background()
 
@@ -354,6 +177,7 @@ func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.
 	err := s.DB.WithContext(ctx).
 		Where("email = ?", strings.ToLower(req.Email)).
 		Preload("Employees.Role").
+		Preload("Employees.Shift").
 		First(&user).Error
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -364,17 +188,11 @@ func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.
 		return nil, fmt.Errorf("failed fetch user: %w", err)
 	}
 
-	// ======================
-	// PASSWORD CHECK
-	// ======================
 	isMatch := req.Password == user.Password || req.Password == user.PasswordDefault
 	if !isMatch {
 		return nil, errors.New("email atau password tidak sesuai")
 	}
 
-	// ======================
-	// SEND OTP
-	// ======================
 	otp, err := utils.SendOTPToEmail(user.Email)
 	if err != nil {
 		return nil, fmt.Errorf("failed send otp: %w", err)
@@ -386,45 +204,38 @@ func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.
 
 	_ = utils.LogAction(s.DB, user.ID, uuid.Nil, "Manual Login Requested", ipAddress)
 
-	// ======================
-	// EMPLOYEE & ROLE INFO
-	// ======================
-	var fullName, roleName, employeeID string
+	var (
+		employeeID string
+		roleName   string
+		fullName   string
+	)
 	var perms []dto.PermissionInfo
 
 	if len(user.Employees) > 0 {
-		emp := user.Employees[0]
-		employeeID = emp.ID.String()
-		fullName = emp.FullName
+		e := user.Employees[0]
+		employeeID = e.ID.String()
+		fullName = e.FullName
 
-		if emp.Role != nil {
-			roleName = emp.Role.Name
+		if e.Role != nil {
+			roleName = e.Role.Name
 
-			// load permissions hanya jika role ada
 			perms, err = s.PermissionForUser.GetPermissionsForUser(ctx, &user)
 			if err != nil {
 				return nil, fmt.Errorf("failed get permissions: %w", err)
 			}
 		}
 	} else {
-		// Tidak punya employee
 		employeeID = ""
 		fullName = ""
 		roleName = ""
 		perms = []dto.PermissionInfo{}
 	}
 
-	// ======================
-	// COMPANY INFO
-	// ======================
 	companyInfo, err := s.CompanyInfoForUser.GetCompanyForUser(ctx, &user)
 	if err != nil {
 		return nil, fmt.Errorf("failed fetch company info: %w", err)
 	}
 
-	// ======================
-	// RETURN RESPONSE
-	// ======================
 	return &dto.AuthResponse{
 		AccessToken:  "",
 		RefreshToken: "",
@@ -432,7 +243,7 @@ func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.
 		NeedsProfile: user.NeedsProfile,
 		UserInfo: dto.UserInfo{
 			ID:         user.ID.String(),
-			EmployeeID: employeeID, // ⬅ AMAN
+			EmployeeID: employeeID,
 			Name:       fullName,
 			Email:      user.Email,
 			Role:       roleName,
@@ -443,146 +254,10 @@ func (s *AuthService) LoginManual(req dto.LoginRequest, ipAddress string) (*dto.
 	}, nil
 }
 
-
-// func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.AuthResponse, error) {
-// 	const maxAttempts = 5
-// 	ctx := context.Background()
-
-// 	otpData, err := utils.GetOTP(s.RedisClient, userID.String())
-// 	if err != nil || otpData == nil {
-// 		return nil, errors.New("otp expired or invalid")
-// 	}
-
-// 	if otpData.Attempts >= maxAttempts {
-// 		return nil, errors.New("too many attempts, otp blocked")
-// 	}
-
-// 	if otpData.Code != otp {
-// 		if err := utils.IncrementOTPAttempts(s.RedisClient, userID.String()); err != nil {
-// 			return nil, fmt.Errorf("failed increment otp attempts: %w", err)
-// 		}
-// 		return nil, errors.New("invalid otp")
-// 	}
-
-// 	var user models.User
-// 	err = s.DB.WithContext(ctx).
-// 		Where("id = ?", userID).
-// 		Preload("Employees.Role").
-// 		First(&user).Error
-
-// 	if errors.Is(err, gorm.ErrRecordNotFound) {
-// 		return nil, errors.New("user not found")
-// 	}
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed fetch user: %w", err)
-// 	}
-
-// 	perms, err := s.PermissionForUser.GetPermissionsForUser(ctx, &user)
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed get permissions: %w", err)
-// 	}
-
-// 	var companyInfo dto.CompanyInfo
-// 	if user.CompanyProfileID != nil && *user.CompanyProfileID != uuid.Nil {
-// 		companyInfo, err = s.CompanyInfoForUser.GetCompanyForUser(ctx, &user)
-// 		if err != nil {
-// 			return nil, fmt.Errorf("failed get company info: %w", err)
-// 		}
-// 	}
-
-// 	var emp *models.Employee
-// 	roleName := ""
-// 	name := user.Email
-// 	empID := uuid.Nil
-// 	roleID := uuid.Nil
-
-// 	if len(user.Employees) > 0 {
-// 		emp = &user.Employees[0]
-// 		name = emp.FullName
-// 		empID = emp.ID
-
-// 		if emp.Role != nil {
-// 			roleName = emp.Role.Name
-// 			roleID = emp.RoleID
-// 		}
-// 	}
-
-// 	permissionNames := make([]string, len(perms))
-// 	for i, p := range perms {
-// 		permissionNames[i] = p.Name
-// 	}
-
-// 	accessToken, err := utils.GenerateJWT(
-// 		user.ID.String(),
-// 		roleName,
-// 		func() string {
-// 			if user.CompanyProfileID != nil {
-// 				return user.CompanyProfileID.String()
-// 			}
-// 			return ""
-// 		}(),
-// 		roleID.String(),
-// 		empID.String(),
-// 		permissionNames,
-// 	)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	refreshToken, err := utils.GenerateRefreshToken(
-// 		user.ID.String(),
-// 		roleName,
-// 		func() string {
-// 			if user.CompanyProfileID != nil {
-// 				return user.CompanyProfileID.String()
-// 			}
-// 			return ""
-// 		}(),
-// 		roleID.String(),
-// 		empID.String(),
-// 		permissionNames,
-// 	)
-// 	if err != nil {
-// 		return nil, err
-// 	}
-
-// 	if !user.IsVerified {
-// 		if err := s.DB.WithContext(ctx).
-// 			Model(&user).
-// 			Update("is_verified", true).Error; err != nil {
-// 			return nil, fmt.Errorf("failed update user verified: %w", err)
-// 		}
-// 		user.IsVerified = true
-// 	}
-
-// 	_ = s.RedisClient.Del(ctx, "otp:"+user.ID.String())
-// 	_ = utils.LogAction(s.DB, user.ID, uuid.Nil, "Login Success", ipAddress)
-
-// 	return &dto.AuthResponse{
-// 		AccessToken:  accessToken,
-// 		RefreshToken: refreshToken,
-// 		OtpRequest:   false,
-// 		NeedsProfile: user.NeedsProfile,
-// 		UserInfo: dto.UserInfo{
-// 			ID:         user.ID.String(),
-// 			EmployeeID: user.Employees[0].ID.String(),
-// 			Name:       name,
-// 			Email:      user.Email,
-// 			Role:       roleName,
-// 			Permission: perms,
-// 			Verified:   user.IsVerified,
-// 		},
-// 		CompanyInfo: companyInfo,
-// 	}, nil
-// }
-
 func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.AuthResponse, error) {
 	const maxAttempts = 5
 	ctx := context.Background()
 
-	// ======================
-	// 1. VALIDATE OTP
-	// ======================
 	otpData, err := utils.GetOTP(s.RedisClient, userID.String())
 	if err != nil || otpData == nil {
 		return nil, errors.New("otp expired or invalid")
@@ -599,13 +274,11 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		return nil, errors.New("invalid otp")
 	}
 
-	// ======================
-	// 2. FETCH USER
-	// ======================
 	var user models.User
 	err = s.DB.WithContext(ctx).
 		Where("id = ?", userID).
 		Preload("Employees.Role").
+		Preload("Employees.Shift").
 		First(&user).Error
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -615,10 +288,9 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		return nil, fmt.Errorf("failed fetch user: %w", err)
 	}
 
-	// ======================
-	// 3. ROLE & PERMISSIONS
-	// ======================
-	var fullName, roleName, employeeID string
+	var (
+		fullName, roleName, employeeID string
+	)
 	var empID uuid.UUID
 	var roleID uuid.UUID
 	var perms []dto.PermissionInfo
@@ -647,9 +319,6 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		empID = uuid.Nil
 	}
 
-	// ======================
-	// 4. COMPANY INFO
-	// ======================
 	var companyInfo dto.CompanyInfo
 	if user.CompanyProfileID != nil && *user.CompanyProfileID != uuid.Nil {
 		companyInfo, err = s.CompanyInfoForUser.GetCompanyForUser(ctx, &user)
@@ -658,9 +327,6 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		}
 	}
 
-	// ======================
-	// 5. CREATE JWT TOKENS
-	// ======================
 	permissionNames := make([]string, len(perms))
 	for i, p := range perms {
 		permissionNames[i] = p.Name
@@ -695,9 +361,6 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		return nil, err
 	}
 
-	// ======================
-	// 6. SET VERIFIED
-	// ======================
 	if !user.IsVerified {
 		if err := s.DB.WithContext(ctx).
 			Model(&user).
@@ -707,15 +370,9 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		user.IsVerified = true
 	}
 
-	// ======================
-	// 7. CLEAR OTP & LOG
-	// ======================
 	_ = s.RedisClient.Del(ctx, "otp:"+user.ID.String())
 	_ = utils.LogAction(s.DB, user.ID, uuid.Nil, "Login Success", ipAddress)
 
-	// ======================
-	// 8. FINAL RESPONSE
-	// ======================
 	return &dto.AuthResponse{
 		AccessToken:  accessToken,
 		RefreshToken: refreshToken,
@@ -723,7 +380,7 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		NeedsProfile: user.NeedsProfile,
 		UserInfo: dto.UserInfo{
 			ID:         user.ID.String(),
-			EmployeeID: employeeID, // ⬅ AMAN & KONSISTEN
+			EmployeeID: employeeID,
 			Name:       fullName,
 			Email:      user.Email,
 			Role:       roleName,
@@ -733,7 +390,6 @@ func (s *AuthService) VerifyOTP(userID uuid.UUID, otp, ipAddress string) (*dto.A
 		CompanyInfo: companyInfo,
 	}, nil
 }
-
 
 func (s *AuthService) ResendOTP(userID uuid.UUID, ipAddress string) (*dto.ResendOTPResponse, error) {
 	ctx := context.Background()
@@ -818,7 +474,6 @@ func (s *AuthService) Logout(tokenStr, ipAddress string) error {
 			companyID = *user.CompanyProfileID
 		}
 
-		// Logging pakai tx
 		_ = utils.LogAction(tx, userID, companyID, "Logout", ipAddress)
 
 		return nil

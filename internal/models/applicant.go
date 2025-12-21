@@ -2,7 +2,6 @@ package models
 
 import (
 	"time"
-
 	"github.com/google/uuid"
 )
 
@@ -25,7 +24,7 @@ type Applicant struct {
 	CVFile          string    `gorm:"size:255" json:"cvFile"`
 	CertificateFile string    `gorm:"size:255" json:"certificateFile"`
 	Resume          string    `gorm:"size:255" json:"resume"`
-	Status          string    `gorm:"size:50;default:'pending'" json:"status"` // pending, shortlisted, rejected, hired
+	Status          string    `gorm:"size:50;default:'pending'" json:"status"`
 
 	AppliedAt time.Time `json:"appliedAt"`
 

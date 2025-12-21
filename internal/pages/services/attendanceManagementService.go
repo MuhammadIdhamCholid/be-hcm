@@ -1,18 +1,11 @@
 package services
 
 import (
-	// "bytes"
 	"context"
-	// "encoding/csv"
 	"fmt"
 	"humadify/helpers"
 	"humadify/internal/dto"
 	"humadify/internal/models"
-	// "strings"
-	// "time"
-
-	// "github.com/jung-kurt/gofpdf"
-
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -35,7 +28,6 @@ func NewAttendanceManagementService(db *gorm.DB) AttendanceManagementServiceInte
 }
 
 func (s *AttendanceManagementService) DataAttendance(ctx context.Context, companyProfileID uuid.UUID) (*dto.DataAttendance, error) {
-
 	var attendances []models.Attendance
 
 	err := s.DB.WithContext(ctx).
@@ -49,48 +41,53 @@ func (s *AttendanceManagementService) DataAttendance(ctx context.Context, compan
 		return nil, fmt.Errorf("failed to get attendance records: %w", err)
 	}
 
-	result := make([]dto.AttendanceInfo, 0)
+	result := make([]dto.AttendanceInfo, 0, len(attendances))
 
 	for _, a := range attendances {
-
-		// Handle employee ID card number
 		var idCard string
-		if a.Employee.IDCardNumber != nil {
+		if a.Employee != nil && a.Employee.IDCardNumber != nil {
 			idCard = *a.Employee.IDCardNumber
 		}
 
-		// Format check-in & check-out
-		var checkIn string
-		var checkOut string
-
+		var checkIn, checkOut *string
 		if a.CheckInTime != nil {
-			checkIn = a.CheckInTime.Format("15:04:05")
+			t := a.CheckInTime.Format("15:04:05")
+			checkIn = &t
 		}
 		if a.CheckOutTime != nil {
-			checkOut = a.CheckOutTime.Format("15:04:05")
+			t := a.CheckOutTime.Format("15:04:05")
+			checkOut = &t
+		}
+
+		var workDuration *string
+		if a.WorkDurationTime != nil {
+			d := *a.WorkDurationTime
+			h := int(d.Hours())
+			m := int(d.Minutes()) % 60
+			s := int(d.Seconds()) % 60
+			str := fmt.Sprintf("%02d:%02d:%02d", h, m, s)
+			workDuration = &str
 		}
 
 		info := dto.AttendanceInfo{
-			ID:         a.ID.String(),
-			EmployeeID: a.EmployeeID.String(),
-			ShiftID:    a.ShiftID.String(),
-
-			ShiftName: a.Shift.ShiftName,
-			StartTime: a.Shift.ShiftStartTime.Format("15:04"),
-			EndTime:   a.Shift.ShiftEndTime.Format("15:04"),
-
-			IDCardNumber: idCard,
-			EmployeeName: a.Employee.FullName,
-			Date:         a.Date.Format("2006-01-02"),
-			CheckInTime:  checkIn,
-			CheckOutTime: checkOut,
-			Status:       a.Status,
-
-			Latitude:  a.Latitude,
-			Longitude: a.Longitude,
-
-			CreatedAt: helpers.DateFormat(a.CreatedAt),
-			UpdatedAt: helpers.DateFormat(a.UpdatedAt),
+			ID:             a.ID.String(),
+			EmployeeID:     a.EmployeeID.String(),
+			ShiftID:        a.ShiftID.String(),
+			ShiftName:      a.Shift.ShiftName,
+			StartTime:      a.Shift.ShiftStartTime.Format("15:04"),
+			EndTime:        a.Shift.ShiftEndTime.Format("15:04"),
+			IDCardNumber:   idCard,
+			EmployeeName:   a.Employee.FullName,
+			Date:           helpers.DateFormat(a.Date),
+			CheckInTime:    checkIn,
+			StatusCheckIn:  a.StatusCheckIn,
+			CheckInNote:    a.CheckInNote,
+			CheckOutTime:   checkOut,
+			StatusCheckOut: a.StatusCheckOut,
+			CheckOutNote:   a.CheckOutNote,
+			WorkDuration:   workDuration,
+			Latitude:       a.Latitude,
+			Longitude:      a.Longitude,
 		}
 
 		result = append(result, info)
@@ -101,6 +98,7 @@ func (s *AttendanceManagementService) DataAttendance(ctx context.Context, compan
 		Data:  result,
 	}, nil
 }
+
 
 // func (s *AttendanceManagementService) SearchAttendanceEmployee(companyProfileID uuid.UUID, searchQuery string, date string, attendanceType string, status string) (*dto.DataAttendance, error) {
 // 	var (
