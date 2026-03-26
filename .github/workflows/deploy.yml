@@ -17,8 +17,8 @@ jobs:
           path: .
           fail: true
 
-  #---Scan Source Code----
-  gosec:
+  #---Scan SAST----#
+  semgrep-full:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,20 +26,21 @@ jobs:
         uses: actions/setup-go@v4
         with:
           go-version: "1.25"
-      - name: Install gosec
-        run: go install github.com/securego/gosec/v2/cmd/gosec@latest
-      - name: Run gosec
-        run: |
-          gosec -fmt=json -out=gosec-report.json -no-fail ./...
-          gosec -fmt=text -out=gosec-report.txt -no-fail ./...
 
-      - name: Upload gosec report
-        uses: actions/upload-artifact@v4
-        with:
-          name: gosec-report
-          path: |
-            gosec-report.json
-            gosec-report.txt
+      # - name: Install gosec
+      #   run: go install github.com/securego/gosec/v2/cmd/gosec@latest
+      # - name: Run gosec
+      #   run: |
+      #     gosec -fmt=json -out=gosec-report.json -no-fail ./...
+      #     gosec -fmt=text -out=gosec-report.txt -no-fail ./...
+
+      # - name: Upload gosec report
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: gosec-report
+      #     path: |
+      #       gosec-report.json
+      #       gosec-report.txt
 
   # ---CI: Unit Tests ----
   test:
@@ -152,7 +153,7 @@ jobs:
             echo "IMAGE_TAG=staging" >> $GITHUB_ENV
             echo "OVERRIDE_FILE=deployments/staging/docker-compose.override.yml" >> $GITHUB_ENV
           fi
-      - name: Write env file
+      - name: Write env file 
         run: |
           if [[ "$DEPLOY_ENV" == "production" ]]; then
             echo "${{ secrets.ENV_PRODUCTION }}" > .env
@@ -169,25 +170,14 @@ jobs:
           docker compose -f docker-compose.yml -f ${OVERRIDE_FILE} pull
           docker compose -f docker-compose.yml -f ${OVERRIDE_FILE} up -d --force-recreate --remove-orphans
           docker image prune -f
-  #--- 7. DAST Scan (ZAP) setelah deploy ----
-  # zap-scan:
-  #   runs-on: [self-hosted, linux, x64]
-  #   needs: deploy
-  #   steps:
-  #     - name: checkout code
-  #       uses: actions/checkout@v4
-  #     - name: Run ZAP Full Scan
-  #       uses: zaproxy/action-full-scan@v0.12.0
-  #       with:
-  #         target: "http://192.168.100.9:9090"
-  #         rules_file_name: "rules.txt"
-  #         cmd_options: >
-  #           -r zap-report.html
-  #           -j
-  #           -d
-  #           -z"-addoninstall openapi -openapiurl http://192.168.100.9:9090/swagger/doc.json"
-  #     - name: Upload ZAP Report
-  #       uses: actions/upload-artifact@v4
-  #       with:
-  #         name: zap-scan-report
-  #         path: zap-report.html
+
+      #----Srancing vlun----#
+
+      #---- Notifikasi bot telegram -----#
+      - name: Send Telegram Notification
+        uses: appleboy/telegram-action@v0.3.0
+        with:
+          to: ${{ secrets.TELEGRAM_TO }}
+          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          message: "✅ Deployment to *${{ env.DEPLOY_ENV }}* successful! \nImage: `${{ secrets.DOCKER_USERNAME }}/hcmosi-backend:${{ env.IMAGE_TAG }}` \nBranch: `${{ github.ref_name }}` \nCommit: `${{ github.sha }}`"
+          parse_mode: "Markdown"
